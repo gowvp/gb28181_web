@@ -37,6 +37,8 @@ import WallView from "~/pages/wall/wall";
 import ZonesView from "~/pages/zones/zones";
 import RecordingsView from "~/pages/recordings/recordings";
 import RecordingDetailView from "~/pages/recordings/detail";
+import DeviceRecordingsView from "~/pages/device-recording/device-recordings";
+import DeviceRecordingDetailView from "~/pages/device-recording/detail";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -128,6 +130,9 @@ const router = createBrowserRouter(
             { path: "zones", element: <ZonesView /> },
             { path: "playback", element: <RecordingsView /> },
             { path: "playback/detail", element: <RecordingDetailView /> },
+            // 设备侧录像（GB28181 RecordInfo / Playback / Download）
+            { path: "device-recording", element: <DeviceRecordingsView /> },
+            { path: "device-recording/detail", element: <DeviceRecordingDetailView /> },
           ],
         },
       ],

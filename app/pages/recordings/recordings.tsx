@@ -33,10 +33,11 @@ export default function RecordingsView() {
     refetchInterval: 10000,
   });
 
-  // Tab 选项：预览、录像、管理
+  // Tab 选项：预览、录像、设备录像、管理
   const options: { label: string; value: string }[] = [
     { label: t("preview"), value: "/nchannels" },
     { label: t("recordings"), value: "/playback" },
+    { label: t("device_recordings"), value: "/device-recording" },
     { label: t("management"), value: "/devices" },
   ];
 
