@@ -1,6 +1,6 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { ChevronDown, Copy } from "lucide-react";
+import { ChevronDown, Copy, Loader2 } from "lucide-react";
 import * as React from "react";
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,7 @@ import { usePlayerLayout } from "~/hooks/use-player-layout";
 import DeviceDetailView, {
   type DeviceDetailViewRef,
 } from "~/pages/channels/device";
-import { Play } from "~/service/api/channel/channel";
+import { getMediaInfoKey, Play, StopPlay } from "~/service/api/channel/channel";
 import { ErrorHandle } from "~/service/config/error";
 
 export interface PlayDrawerRef {
@@ -26,13 +26,22 @@ const PROTOCOLS_EXPANDED_KEY = "player_protocols_expanded";
 
 // 播放区与菜单区各自保留同高顶隙，使圆角下方仍能看出左右分区。
 const DRAWER_TOP_GAP = 17;
+// 等待新码流建立后再读取媒体信息，与实际播放的码流保持一致。
+const STREAM_MEDIA_INFO_DELAY_MS = 3000;
 
+// 旧版国标通道可能没有协议字段，仍然允许选择码流。
+function isGB28181Channel(type?: string) {
+  return !type || type === "GB28181";
+}
+
+// 播放实时视频并展示当前通道的控制项和设备信息。
 export default function PlayDrawer({
   ref,
 }: {
   ref: React.RefObject<PlayDrawerRef | null>;
 }) {
   const { t } = useTranslation("common");
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const deviceDetailRef = useRef<DeviceDetailViewRef>(null);
   const [actionBarPortal, setActionBarPortal] = useState<HTMLDivElement | null>(null);
@@ -42,12 +51,14 @@ export default function PlayDrawer({
   const copyLinkTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showSidebar, setShowSidebar] = useState(true);
   const [currentChannelId, setCurrentChannelId] = useState<string>("");
+  const activeChannelId = useRef("");
   const [currentChannelDeviceId, setCurrentChannelDeviceId] = useState<string>("");
   const [currentChannelName, setCurrentChannelName] = useState<string>("");
   const [currentChannelExt, setCurrentChannelExt] = useState<any>(undefined);
   const [currentChannelType, setCurrentChannelType] = useState<string>("");
   const [currentChannelPtztype, setCurrentChannelPtztype] = useState<number>(0);
   const [selectedProtocol, setSelectedProtocol] = useState("WebRTC");
+  const [streamNumber, setStreamNumber] = useState<0 | 1>(1);
 
   React.useEffect(() => {
     return () => {
@@ -87,14 +98,31 @@ export default function PlayDrawer({
   // 播放功能
   // 为什么: WebRTC 端到端延迟最低(300~500ms), H.265 兼容浏览器优先走 WebRTC;
   // 不兼容的浏览器 WebRTCPlayer 内部会弹窗提示, 用户可手动切 FLV 兜底。
-  const { mutate: playMutate, data: playData } = useMutation({
-    mutationFn: Play,
-    onSuccess(data) {
+  const { mutate: playMutate, data: playData, isPending: playPending } = useMutation({
+    // 切流时先停旧流，避免播放器继续使用同一通道的旧流。
+    async mutationFn({ id, sn, switching }: { id: string; sn?: 0 | 1; switching?: boolean }) {
+      if (switching) {
+        await StopPlay(id);
+        if (activeChannelId.current !== id) return;
+        playRef.current?.destroy();
+        setLink("");
+      }
+      return Play(id, sn);
+    },
+    // 只更新正在查看的通道，防止旧请求覆盖新通道的播放地址。
+    onSuccess(data, { id, sn, switching }) {
+      if (!data || activeChannelId.current !== id) return;
       const item = data.data.items[0];
       const preferred = item?.webrtc || item?.["ws-flv"] || item?.flv || "";
       setLink(preferred);
       setSelectedProtocol(preferred === item?.webrtc ? "WebRTC" : "WS-FLV");
       playRef.current?.play(preferred);
+      if (switching && sn !== undefined) {
+        setStreamNumber(sn);
+        setTimeout(() => {
+          void queryClient.invalidateQueries({ queryKey: [getMediaInfoKey, id] });
+        }, STREAM_MEDIA_INFO_DELAY_MS);
+      }
     },
     onError: (error) => {
       ErrorHandle(error);
@@ -104,6 +132,7 @@ export default function PlayDrawer({
   React.useImperativeHandle(ref, () => ({
     open(item: any, options?: { hideSidebar?: boolean }) {
       console.log("打开播放详情，ID:", item.id);
+      activeChannelId.current = item.id;
       setCurrentChannelId(item.id);
       setCurrentChannelDeviceId(item.channel_id || "");
       setCurrentChannelName(item.name || "");
@@ -120,7 +149,8 @@ export default function PlayDrawer({
       // RTSP 类型通道需要触发播放请求才能启动拉流代理，无论 is_online 状态
       // 其他类型仅在线时才触发播放
       if (item.type === "RTSP" || item.is_online !== false) {
-        playMutate(item.id);
+        const sn = isGB28181Channel(item.type) ? streamNumber : undefined;
+        playMutate({ id: item.id, sn });
       }
       setOpen(true);
 
@@ -144,12 +174,13 @@ export default function PlayDrawer({
   const onOpenChange = (v: boolean) => {
     setOpen(v);
     if (!v) {
+      activeChannelId.current = "";
       playRef.current?.destroy();
     }
   };
 
   const getStream = () => {
-    if (!playData) {
+    if (!playData || playPending) {
       return null;
     }
     if (playData && playData.data?.items.length <= selected) {
@@ -160,6 +191,7 @@ export default function PlayDrawer({
 
   /** 通道列表卡片点击：就地切换播放，不重新打开窗口 */
   const handleChannelSwitch = useCallback((channel: any) => {
+    activeChannelId.current = channel.id;
     setCurrentChannelId(channel.id);
     setCurrentChannelDeviceId(channel.channel_id || "");
     setCurrentChannelName(channel.name || "");
@@ -168,9 +200,10 @@ export default function PlayDrawer({
     setCurrentChannelPtztype(channel.ptztype ?? 0);
 
     if (channel.type === "RTSP" || channel.is_online !== false) {
-      playMutate(channel.id);
+      const sn = isGB28181Channel(channel.type) ? streamNumber : undefined;
+      playMutate({ id: channel.id, sn });
     }
-  }, [playMutate]);
+  }, [playMutate, streamNumber]);
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -216,6 +249,33 @@ export default function PlayDrawer({
                     <ChevronDown className="w-4 h-4" />
                   </span>
                 </button>
+                {isGB28181Channel(currentChannelType) && (
+                  <div className="ml-1.5 inline-flex h-7 shrink-0 items-center rounded-full border border-black/[0.06] bg-[#f5f5f7] p-0.5">
+                    {([0, 1] as const).map((sn) => (
+                      <button
+                        key={sn}
+                        type="button"
+                        aria-label={sn === 0 ? "主码流" : "子码流"}
+                        aria-pressed={streamNumber === sn}
+                        disabled={playPending}
+                        onClick={() => {
+                          if (sn !== streamNumber) {
+                            playMutate({ id: currentChannelId, sn, switching: true });
+                          }
+                        }}
+                        className={`h-6 rounded-full px-2.5 text-[11px] font-semibold disabled:cursor-wait ${
+                          streamNumber === sn
+                            ? "bg-[#1d1d1f] text-white shadow-sm"
+                            : "text-[#8e8e93] hover:text-[#1d1d1f]"
+                        }`}
+                      >
+                        {playPending && streamNumber === sn ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : sn === 0 ? "主" : "子"}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div ref={setActionBarPortal} className="ml-2 flex min-w-0 items-center gap-1.5" />
               </div>
 

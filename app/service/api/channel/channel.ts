@@ -14,8 +14,10 @@ import type {
   RefreshSnapshotResponse,
 } from "./state";
 
-export async function Play(id: string) {
-  return await POST<PlayResponse>(`/channels/${id}/play`);
+// 播放通道。只有显式选定主码流或子码流时才发送码流编号。
+export async function Play(id: string, streamNumber?: 0 | 1) {
+  const query = streamNumber === undefined ? "" : `?streamnumber=${streamNumber}`;
+  return await POST<PlayResponse>(`/channels/${id}/play${query}`);
 }
 
 // StopPlay 停止播放（幂等，始终返回成功）
