@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { GlassButton } from "~/components/ui/glass-button";
+import { GlassSegment } from "~/components/ui/glass-segment";
+import GbAlarmsView from "./gb-alarms";
 import {
   Select,
   SelectContent,
@@ -27,7 +29,33 @@ import type { Event } from "~/service/api/event/state";
 const { RangePicker } = DatePicker;
 const PAGE_SIZE = 20;
 
+/**
+ * 告警页容器：AI 事件（原 alerts 内容）+ GB28181 报警（GB/T 28181-2022 9.4）两个 Tab。
+ * 高度容器上移到包装层，子页面以 h-full 填充，避免两个 calc(100vh) 叠加出双滚动条。
+ */
 export default function AlertsView() {
+  const { t } = useTranslation("common");
+  const [tab, setTab] = useState<"ai" | "gb">("ai");
+  return (
+    <div className="h-[calc(100vh-80px)] flex flex-col">
+      <div className="px-4 sm:px-6 pt-4 sm:pt-6">
+        <GlassSegment
+          options={[
+            { label: t("ai_events_tab"), value: "ai" },
+            { label: t("gb_alarms_tab"), value: "gb" },
+          ]}
+          value={tab}
+          onChange={(v) => setTab(v === "gb" ? "gb" : "ai")}
+        />
+      </div>
+      <div className="flex-1 min-h-0 flex flex-col">
+        {tab === "ai" ? <AiAlertsView /> : <GbAlarmsView />}
+      </div>
+    </div>
+  );
+}
+
+function AiAlertsView() {
   const { t } = useTranslation("common");
   const [searchParams] = useSearchParams();
 
@@ -272,7 +300,7 @@ export default function AlertsView() {
   };
 
   return (
-    <div className="h-[calc(100vh-80px)] flex flex-col p-4 sm:p-6">
+    <div className="h-full flex flex-col p-4 sm:p-6">
       {/* 筛选栏 */}
       <div className="mb-6 flex flex-wrap items-center gap-3 bg-transparent">
         {/* 通道筛选 */}
