@@ -105,15 +105,16 @@ export default function DeviceDetailView({
     channelExt?.enabled_ai ?? false,
   );
 
-  // 录像模式状态，初始值从 channelExt 获取，空串默认为 always（全录制）
+  // 录像模式状态，初始值从 channelExt 获取，空串默认为 none（不录制）——
+  // 与后端空值语义一致，设备删除重加后新通道默认显示「关闭」
   const [recordMode, setRecordMode] = useState<RecordMode>(
-    channelExt?.record_mode || "always",
+    channelExt?.record_mode || "none",
   );
 
   // 当 channelExt 变化时同步状态，确保切换通道时状态正确
   useEffect(() => {
     setDetectEnabled(channelExt?.enabled_ai ?? false);
-    setRecordMode(channelExt?.record_mode || "always");
+    setRecordMode(channelExt?.record_mode || "none");
   }, [channelExt?.enabled_ai, channelExt?.record_mode]);
 
   // 启用 AI 检测
