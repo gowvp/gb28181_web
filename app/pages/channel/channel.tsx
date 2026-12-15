@@ -14,6 +14,7 @@ import useDebounce from "~/components/util/debounce";
 import { TableQuery, type TableQueryRef } from "~/components/xui/table-query";
 import { toastSuccess } from "~/components/xui/toast";
 import { cn } from "~/lib/utils";
+import { getAlarmChannelTypeKey, isAlarmChannel } from "~/lib/gb-channel-type";
 import ChannelDetailView from "~/pages/channels/detail";
 import {
   FindChannels,
@@ -85,6 +86,19 @@ export default function ChannelsView() {
       title: "名称",
       dataIndex: "name",
       key: "name",
+      render: (name: string, record) => (
+        <span className="inline-flex items-center gap-1">
+          {name}
+          {isAlarmChannel(record.channel_id) && (
+            <Badge
+              variant="secondary"
+              className="bg-orange-500/90 text-white hover:bg-orange-500/90"
+            >
+              {t(getAlarmChannelTypeKey(record.channel_id))}
+            </Badge>
+          )}
+        </span>
+      ),
     },
     {
       title: "编号",
