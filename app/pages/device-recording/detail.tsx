@@ -12,7 +12,13 @@ import {
   Play,
   Square,
 } from "lucide-react";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button, DatePicker, Select, Tag, message } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
@@ -23,6 +29,7 @@ import {
   FindDevicesChannels,
   findDevicesChannelsKey,
 } from "~/service/api/device/device";
+import { GetToken } from "~/service/config/http";
 import {
   BuildDownloadFileUrl,
   GetDeviceDownloadTask,
@@ -43,7 +50,13 @@ import type {
 } from "~/service/api/device-recording/state";
 
 /** 查询状态机 */
-type QueryState = "idle" | "querying" | "success" | "empty" | "unsupported" | "error";
+type QueryState =
+  | "idle"
+  | "querying"
+  | "success"
+  | "empty"
+  | "unsupported"
+  | "error";
 /** 回放状态机 */
 type PlayState = "idle" | "connecting" | "playing" | "failed";
 
@@ -61,12 +74,20 @@ function dayRangeSeconds(date: Date) {
   start.setHours(0, 0, 0, 0);
   const end = new Date(date);
   end.setHours(23, 59, 59, 0);
-  return { start: Math.floor(start.getTime() / 1000), end: Math.floor(end.getTime() / 1000) };
+  return {
+    start: Math.floor(start.getTime() / 1000),
+    end: Math.floor(end.getTime() / 1000),
+  };
 }
 
 function fmtClock(unixSec: number) {
   const d = new Date(unixSec * 1000);
-  return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  return d.toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
 }
 
 function fmtBytes(n: number) {
@@ -103,10 +124,13 @@ export default function DeviceRecordingDetailView() {
 
   const [playState, setPlayState] = useState<PlayState>("idle");
   const [playLink, setPlayLink] = useState<string>("");
-  const [selectedSegment, setSelectedSegment] = useState<DeviceRecordItem | null>(null);
+  const [selectedSegment, setSelectedSegment] =
+    useState<DeviceRecordItem | null>(null);
   const [playError, setPlayError] = useState<string>("");
 
-  const [downloadTask, setDownloadTask] = useState<DeviceDownloadTask | null>(null);
+  const [downloadTask, setDownloadTask] = useState<DeviceDownloadTask | null>(
+    null,
+  );
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // 通道列表
@@ -116,7 +140,12 @@ export default function DeviceRecordingDetailView() {
   });
 
   const allChannels = useMemo(() => {
-    const out: Array<{ id: string; name: string; deviceName: string; online: boolean }> = [];
+    const out: Array<{
+      id: string;
+      name: string;
+      deviceName: string;
+      online: boolean;
+    }> = [];
     for (const dev of channelsData?.data?.items || []) {
       for (const ch of dev.children || []) {
         out.push({
@@ -141,7 +170,8 @@ export default function DeviceRecordingDetailView() {
 
   const updateUrl = useCallback((cid: string, date: Date) => {
     const p = new URLSearchParams(window.location.search);
-    if (cid) p.set("cid", cid); else p.delete("cid");
+    if (cid) p.set("cid", cid);
+    else p.delete("cid");
     p.set("date", formatDateForUrl(date));
     window.history.replaceState(null, "", `?${p.toString()}`);
   }, []);
@@ -179,7 +209,10 @@ export default function DeviceRecordingDetailView() {
     }
     const started = Date.now();
     timerRef.current = setInterval(() => {
-      const pct = Math.min(100, ((Date.now() - started) / QUERY_TIMEOUT_MS) * 100);
+      const pct = Math.min(
+        100,
+        ((Date.now() - started) / QUERY_TIMEOUT_MS) * 100,
+      );
       setQueryProgress(pct);
     }, 150);
     return () => {
@@ -216,7 +249,11 @@ export default function DeviceRecordingDetailView() {
     setRecords(null);
     const { start, end } = dayRangeSeconds(selectedDate);
     try {
-      const res = await QueryDeviceRecords(channelId, { start, end, type: recordType });
+      const res = await QueryDeviceRecords(channelId, {
+        start,
+        end,
+        type: recordType,
+      });
       const day = (res as any)?.data?.list?.[0] ?? null;
       setRecords(day);
       setQueryState(day && day.items?.length ? "success" : "empty");
@@ -250,7 +287,11 @@ export default function DeviceRecordingDetailView() {
       setPlayState("playing");
     } catch (err: any) {
       setPlayState("failed");
-      setPlayError(String(err?.response?.data?.msg || err?.message || t("playback_failed")));
+      setPlayError(
+        String(
+          err?.response?.data?.msg || err?.message || t("playback_failed"),
+        ),
+      );
     }
   };
 
@@ -261,12 +302,19 @@ export default function DeviceRecordingDetailView() {
       ? { start: selectedSegment.start, end: selectedSegment.end }
       : dayRangeSeconds(selectedDate);
     try {
-      const res = await StartDeviceDownload(channelId, { start_time: start, end_time: end });
+      const res = await StartDeviceDownload(channelId, {
+        start_time: start,
+        end_time: end,
+      });
       const task = (res as any)?.data as DeviceDownloadTask;
       setDownloadTask(task ?? { state: "streaming" });
       message.success(t("download_started"));
     } catch (err: any) {
-      message.error(String(err?.response?.data?.msg || err?.message || t("download_failed")));
+      message.error(
+        String(
+          err?.response?.data?.msg || err?.message || t("download_failed"),
+        ),
+      );
     }
   };
 
@@ -411,7 +459,9 @@ export default function DeviceRecordingDetailView() {
               {playState === "connecting" ? (
                 <>
                   <Loader2 className="h-8 w-8 animate-spin" />
-                  <span className="text-[13px]">{t("connecting_playback")}</span>
+                  <span className="text-[13px]">
+                    {t("connecting_playback")}
+                  </span>
                 </>
               ) : playState === "failed" ? (
                 <>
@@ -426,7 +476,9 @@ export default function DeviceRecordingDetailView() {
               ) : (
                 <>
                   <Play className="h-10 w-10 text-gray-600" />
-                  <span className="text-[13px]">{t("no_playback_selected")}</span>
+                  <span className="text-[13px]">
+                    {t("no_playback_selected")}
+                  </span>
                 </>
               )}
             </div>
@@ -445,7 +497,9 @@ export default function DeviceRecordingDetailView() {
             <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
               <div className="text-[13px] leading-relaxed text-amber-900">
-                <div className="font-medium">{t("device_query_unsupported")}</div>
+                <div className="font-medium">
+                  {t("device_query_unsupported")}
+                </div>
                 <div className="mt-1 text-amber-800">
                   {t("device_query_unsupported_desc")}
                 </div>
@@ -479,14 +533,21 @@ export default function DeviceRecordingDetailView() {
                 <div className="flex items-center gap-2">
                   {selectedSegment && (
                     <Tag color="blue">
-                      {fmtClock(selectedSegment.start)} - {fmtClock(selectedSegment.end)}
+                      {fmtClock(selectedSegment.start)} -{" "}
+                      {fmtClock(selectedSegment.end)}
                     </Tag>
                   )}
                   <GlassButton size="sm" onClick={handleDownload}>
                     <Download className="mr-1 h-3.5 w-3.5" />
-                    {selectedSegment ? t("download_segment") : t("download_whole_day")}
+                    {selectedSegment
+                      ? t("download_segment")
+                      : t("download_whole_day")}
                   </GlassButton>
-                  <Button size="small" icon={<Square className="h-3.5 w-3.5" />} onClick={handleStop}>
+                  <Button
+                    size="small"
+                    icon={<Square className="h-3.5 w-3.5" />}
+                    onClick={handleStop}
+                  >
                     {t("stop")}
                   </Button>
                 </div>
@@ -507,16 +568,22 @@ export default function DeviceRecordingDetailView() {
                   </div>
                 ))}
                 {segments.map((seg, i) => {
-                  const left = ((seg.start - dayStartSec) / (dayEndSec - dayStartSec)) * 100;
-                  const width = ((seg.end - seg.start) / (dayEndSec - dayStartSec)) * 100;
+                  const left =
+                    ((seg.start - dayStartSec) / (dayEndSec - dayStartSec)) *
+                    100;
+                  const width =
+                    ((seg.end - seg.start) / (dayEndSec - dayStartSec)) * 100;
                   const active =
-                    selectedSegment?.start === seg.start && selectedSegment?.end === seg.end;
+                    selectedSegment?.start === seg.start &&
+                    selectedSegment?.end === seg.end;
                   return (
                     <button
                       key={`${seg.start}-${i}`}
                       className={cn(
                         "absolute top-6 h-6 rounded transition-colors",
-                        active ? "bg-blue-600" : "bg-blue-400 hover:bg-blue-500",
+                        active
+                          ? "bg-blue-600"
+                          : "bg-blue-400 hover:bg-blue-500",
                       )}
                       style={{ left: `${left}%`, width: `max(${width}%, 2px)` }}
                       title={`${fmtClock(seg.start)} - ${fmtClock(seg.end)}`}
@@ -556,7 +623,11 @@ export default function DeviceRecordingDetailView() {
             <span className="text-[14px] font-medium text-gray-900">
               {t("download_tasks")}
             </span>
-            <Button size="small" type="text" onClick={() => void refetchFiles()}>
+            <Button
+              size="small"
+              type="text"
+              onClick={() => void refetchFiles()}
+            >
               {t("refresh")}
             </Button>
           </div>
@@ -579,15 +650,24 @@ export default function DeviceRecordingDetailView() {
           {(filesData as any)?.data?.items?.length ? (
             <div className="divide-y divide-gray-100">
               {(filesData as any).data.items.map((f: any) => (
-                <div key={`${f.date}-${f.name}`} className="flex items-center justify-between py-2">
+                <div
+                  key={`${f.date}-${f.name}`}
+                  className="flex items-center justify-between py-2"
+                >
                   <div className="min-w-0">
-                    <div className="truncate text-[13px] text-gray-800">{f.name}</div>
+                    <div className="truncate text-[13px] text-gray-800">
+                      {f.name}
+                    </div>
                     <div className="text-[11px] text-gray-400">
                       {f.date} · {fmtBytes(f.size)}
                     </div>
                   </div>
                   <a
-                    href={BuildDownloadFileUrl(channelId, f.name)}
+                    href={BuildDownloadFileUrl(
+                      channelId,
+                      f.name,
+                      GetToken() || undefined,
+                    )}
                     className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-[12px] font-medium text-blue-700 hover:bg-blue-100"
                   >
                     {t("download_to_local")}
@@ -615,7 +695,9 @@ function DownloadStateBadge({ state }: { state: DeviceDownloadTask["state"] }) {
   };
   const v = map[state] ?? map.stopped;
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", v.cls)}>
+    <span
+      className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", v.cls)}
+    >
       {v.text}
     </span>
   );
