@@ -273,3 +273,8 @@ export async function EditDevice(id: string, value: any) {
 export async function RefreshCatalog(id: string) {
   return await POST(`/devices/${id}/catalog`);
 }
+
+// 向指定设备发送 GB28181 远程重启指令。
+export async function RestartDevice(id: string) {
+  return await POST(`/devices/${encodeURIComponent(id)}/restart`);
+}
