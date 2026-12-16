@@ -1,5 +1,5 @@
 import { Outlet } from "react-router";
-import { Bell, BookOpen, Cctv, Home, MonitorUp, Waypoints } from "lucide-react";
+import { Bell, Cctv, Home, MonitorUp, Waypoints } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import VersionUpdateModal, {
@@ -51,11 +51,7 @@ function useNavigationData() {
         url: "/alerts",
         icon: Bell,
       },
-      {
-        name: t("api_docs"),
-        url: "/api-docs",
-        icon: BookOpen,
-      },
+
       {
         name: t("rtmp_stream"),
         url: "/rtmps",
