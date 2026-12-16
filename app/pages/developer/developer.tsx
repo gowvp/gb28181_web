@@ -15,6 +15,7 @@ import {
 } from "~/service/api/apitoken/apitoken";
 import type { APITokenItem } from "~/service/api/apitoken/state";
 import { toast } from "sonner";
+import dayjs from "dayjs";
 
 export default function DeveloperView() {
   const { t } = useTranslation("common");
@@ -84,13 +85,14 @@ export default function DeveloperView() {
       title: t("token_last_used"),
       dataIndex: "last_used_at",
       key: "last_used_at",
-      render: (v: string | null) => v ?? t("token_never_used"),
+      render: (v: string | null) =>
+        v ? dayjs(v).format("YYYY-MM-DD HH:mm:ss") : t("token_never_used"),
     },
     {
       title: t("token_created_at"),
       dataIndex: "created_at",
       key: "created_at",
-      render: (v: string) => v,
+      render: (v: string) => dayjs(v).format("YYYY-MM-DD HH:mm:ss"),
     },
     {
       title: t("token_action"),
