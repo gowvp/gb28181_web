@@ -99,7 +99,9 @@ export default function ApiDocsView() {
           <Button
             type="text"
             icon={<ArrowLeft className="h-4 w-4" />}
-            onClick={() => navigate("/developer")}
+            onClick={() =>
+              window.history.length > 1 ? navigate(-1) : navigate("/developer")
+            }
           />
           <span className="text-base font-semibold text-gray-900">
             {t("api_docs_title")}

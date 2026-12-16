@@ -59,7 +59,9 @@ export default function DeveloperView() {
           <Button
             type="text"
             icon={<ArrowLeft className="h-4 w-4" />}
-            onClick={() => navigate("/")}
+            onClick={() =>
+              window.history.length > 1 ? navigate(-1) : navigate("/desktop")
+            }
           />
           <span className="text-base font-semibold text-gray-900">
             {t("developer_title")}
