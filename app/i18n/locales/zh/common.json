@@ -337,7 +337,7 @@
   "no_playback_selected": "从下方时间轴或时段列表选择一段录像开始回放",
   "connecting_playback": "正在建立回放会话…",
   "playback_failed": "回放失败",
-  "playback_unsupported_hint": "回放（Playback）属 GB28181 选配功能，部分设备不支持。",
+  "playback_unsupported_hint": "回放会话建立失败。常见原因：所选时段无录像（换日期/时段重试）、设备离线或忙、设备对该通道不支持 Playback；H.265 流需桌面端播放。",
   "download_segment": "下载该段",
   "download_whole_day": "下载整天",
   "download_started": "下载任务已启动",

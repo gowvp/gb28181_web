@@ -338,7 +338,7 @@
   "no_playback_selected": "Select a segment from the timeline below to start playback",
   "connecting_playback": "Establishing playback session…",
   "playback_failed": "Playback failed",
-  "playback_unsupported_hint": "Playback is an optional GB28181 feature; some devices do not support it.",
+  "playback_unsupported_hint": "Playback session failed to establish. Common causes: no recordings in the selected range (try another date/time), device offline or busy, or the device does not support Playback for this channel; H.265 streams need the desktop client.",
   "download_segment": "Download segment",
   "download_whole_day": "Download whole day",
   "download_started": "Download task started",
