@@ -300,11 +300,11 @@ export default function DeviceRecordingDetailView() {
   const [rangeEnd, setRangeEnd] = useState("");
 
   useEffect(() => {
-    const [s, e] = selectedSegment
-      ? [selectedSegment.start, selectedSegment.end]
+    const range = selectedSegment
+      ? { start: selectedSegment.start, end: selectedSegment.end }
       : dayRangeSeconds(selectedDate);
-    setRangeStart(dayjs(s * 1000).format("YYYY-MM-DDTHH:mm"));
-    setRangeEnd(dayjs(e * 1000).format("YYYY-MM-DDTHH:mm"));
+    setRangeStart(dayjs(range.start * 1000).format("YYYY-MM-DDTHH:mm"));
+    setRangeEnd(dayjs(range.end * 1000).format("YYYY-MM-DDTHH:mm"));
   }, [selectedSegment, selectedDate]);
 
   const handleDownload = async () => {
