@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Check, Copy } from "lucide-react";
 import { useNavigate } from "react-router";
-import { Button } from "~/components/ui/button";
+import { Button } from "antd";
 import { GlassSearch } from "~/components/ui/glass-search";
 import { cn } from "~/lib/utils";
 import { API_CATEGORIES, genericExample, type ApiEndpoint } from "./api-docs.data";
@@ -96,9 +96,11 @@ export default function ApiDocsView() {
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl">
         <div className="mb-2 flex items-center gap-2">
-          <Button variant="ghost" onClick={() => navigate("/developer")}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+          <Button
+            type="text"
+            icon={<ArrowLeft className="h-4 w-4" />}
+            onClick={() => navigate("/developer")}
+          />
           <span className="text-base font-semibold text-gray-900">
             {t("api_docs_title")}
           </span>

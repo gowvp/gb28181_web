@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, BookOpen, Copy, Plus, RefreshCw, ShieldOff } from "lucide-react";
 import { useState } from "react";
-import { Button } from "~/components/ui/button";
+import { Button } from "antd";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Badge } from "~/components/ui/badge";
@@ -56,9 +56,11 @@ export default function DeveloperView() {
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
         <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={() => navigate("/")}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+          <Button
+            type="text"
+            icon={<ArrowLeft className="h-4 w-4" />}
+            onClick={() => navigate("/")}
+          />
           <span className="text-base font-semibold text-gray-900">
             {t("developer_title")}
           </span>
@@ -68,8 +70,7 @@ export default function DeveloperView() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-[15px]">{t("developer_docs_title")}</CardTitle>
-            <Button size="sm" onClick={() => navigate("/api-docs")}>
-              <BookOpen className="mr-1 h-4 w-4" />
+            <Button size="small" icon={<BookOpen />} onClick={() => navigate("/api-docs")}>
               {t("developer_docs_open")}
             </Button>
           </CardHeader>
@@ -81,8 +82,7 @@ export default function DeveloperView() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-[15px]">{t("token_list_title")}</CardTitle>
-            <Button size="sm" variant="outline" onClick={() => refetch()}>
-              <RefreshCw className="mr-1 h-4 w-4" />
+            <Button size="small" icon={<RefreshCw />} onClick={() => refetch()}>
               {t("token_refresh")}
             </Button>
           </CardHeader>
@@ -94,8 +94,7 @@ export default function DeveloperView() {
                 onChange={(e) => setName(e.target.value)}
                 className="max-w-xs"
               />
-              <Button onClick={onCreate}>
-                <Plus className="mr-1 h-4 w-4" />
+              <Button type="primary" icon={<Plus />} onClick={onCreate}>
                 {t("token_create")}
               </Button>
             </div>
@@ -104,9 +103,7 @@ export default function DeveloperView() {
                 <div className="mb-1">{t("token_created")}</div>
                 <div className="flex items-center gap-2">
                   <code className="break-all font-mono text-[12px]">{createdToken}</code>
-                  <Button size="sm" variant="outline" onClick={() => copy(createdToken)}>
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
+                  <Button size="small" icon={<Copy />} onClick={() => copy(createdToken)} />
                 </div>
               </div>
             ) : null}
@@ -147,8 +144,7 @@ export default function DeveloperView() {
                       <td className="py-2 pr-3 text-slate-500">{it.created_at}</td>
                       <td className="py-2">
                         {it.revoked ? null : (
-                          <Button size="sm" variant="outline" onClick={() => onRevoke(it.id)}>
-                            <ShieldOff className="mr-1 h-3.5 w-3.5" />
+                          <Button size="small" danger icon={<ShieldOff />} onClick={() => onRevoke(it.id)}>
                             {t("token_revoke")}
                           </Button>
                         )}
