@@ -34,6 +34,16 @@ export async function QueryDeviceRecords(
  * 发起设备录像回放（GB28181 Playback INVITE）
  * 返回与实时播放同构的播放地址；失败时设备可能拒绝（不支持 Playback）。
  */
+import type { RecordCalendarResponse } from "./state";
+
+/** 某通道某月哪些天有录像（日历蓝点用） */
+export async function FindRecordCalendar(channelId: string, month: string) {
+  return await GET<RecordCalendarResponse>(
+    `/channels/${channelId}/record-calendar`,
+    { month },
+  );
+}
+
 export async function StartDevicePlayback(
   channelId: string,
   params: DevicePlaybackParams,

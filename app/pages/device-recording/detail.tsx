@@ -33,6 +33,7 @@ import { GetToken } from "~/service/config/http";
 import {
   BuildDownloadFileUrl,
   GetDeviceDownloadTask,
+  FindRecordCalendar,
   ListDeviceDownloadFiles,
   QueryDeviceRecords,
   StartDeviceDownload,
@@ -124,10 +125,28 @@ export default function DeviceRecordingDetailView() {
 
   const searchParams = new URLSearchParams(window.location.search);
   const [channelId, setChannelId] = useState(searchParams.get("cid") || "");
+  // 录像日历：按月拉取有录像的天（DatePicker 蓝点）
+  const [calDays, setCalDays] = useState<Map<string, number>>(new Map());
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const d = searchParams.get("date");
     return d ? new Date(`${d}T00:00:00`) : new Date();
   });
+  // 按月拉取录像日历（DatePicker 蓝点）
+  const calMonth = dayjs(selectedDate).format("YYYY-MM");
+  useEffect(() => {
+    let cancelled = false;
+    FindRecordCalendar(channelId, calMonth)
+      .then((res) => {
+        if (cancelled) return;
+        const m = new Map<string, number>();
+        for (const d of res.data?.data?.days ?? []) m.set(d.date, d.count);
+        setCalDays(m);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [channelId, calMonth]);
   const [recordType, setRecordType] = useState<DeviceRecordType>("time");
 
   const [queryState, setQueryState] = useState<QueryState>("idle");
@@ -439,6 +458,19 @@ export default function DeviceRecordingDetailView() {
                 <DatePicker
                   value={dayjs(selectedDate)}
                   allowClear={false}
+                  dateRender={(current) => {
+                    const cnt = calDays.get(current.format("YYYY-MM-DD")) ?? 0;
+                    return (
+                      <div className="flex h-full w-full flex-col items-center justify-center leading-none">
+                        <span>{current.date()}</span>
+                        {cnt > 0 ? (
+                          <span className="mt-0.5 h-1 w-1 rounded-full bg-blue-500" />
+                        ) : (
+                          <span className="mt-0.5 h-1 w-1" />
+                        )}
+                      </div>
+                    );
+                  }}
                   onChange={(v: Dayjs | null) => {
                     if (!v) return;
                     const d = v.toDate();
