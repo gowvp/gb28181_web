@@ -104,6 +104,18 @@ function fmtBytes(n: number) {
  * 2. 回放需建立 INVITE 会话（3~6s），离开页面必须 /stop 释放设备
  * 3. 下载是异步任务，需轮询状态，完成后可下载文件到本地
  */
+
+/** 错误提取：优先后端真实返回 msg/reason；仅 trace_id 时如实告知并附 trace 线索；最后兜底 */
+function extractErrMsg(err: any, fallback: string): string {
+  const d = err?.response?.data;
+  if (d?.msg) return String(d.msg);
+  if (d?.reason) return String(d.reason);
+  if (d?.trace_id) {
+    return `后端未返回具体原因（trace_id=${d.trace_id}），可凭此查服务端日志`;
+  }
+  return String(err?.message || fallback);
+}
+
 export default function DeviceRecordingDetailView() {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
@@ -290,11 +302,7 @@ export default function DeviceRecordingDetailView() {
       setPlayState("playing");
     } catch (err: any) {
       setPlayState("failed");
-      setPlayError(
-        String(
-          err?.response?.data?.msg || err?.message || t("playback_failed"),
-        ),
-      );
+      setPlayError(extractErrMsg(err, t("playback_failed")));
     }
   };
 
