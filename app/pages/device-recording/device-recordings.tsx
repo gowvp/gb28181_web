@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { Cctv, Download, Film, Monitor } from "lucide-react";
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { GlassButton } from "~/components/ui/glass-button";
@@ -96,7 +96,15 @@ export default function DeviceRecordingsView() {
 function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
+  const [chKey, setChKey] = useState("");
   const channels = device.children || [];
+  const filteredChannels = chKey
+    ? channels.filter(
+        (c) =>
+          (c.name || "").toLowerCase().includes(chKey.toLowerCase()) ||
+          (c.channel_id || "").toLowerCase().includes(chKey.toLowerCase()),
+      )
+    : channels;
 
   return (
     <Card
@@ -159,8 +167,22 @@ function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
             {t("no_channels")}
           </div>
         ) : (
-          <div className="divide-y divide-gray-200/60">
-            {channels.map((ch) => (
+          <>
+          <div className="mb-2">
+            <input
+              className="w-full rounded border border-gray-200 px-2 py-1 text-[12px]"
+              placeholder={t("channel_search_placeholder")}
+              value={chKey}
+              onChange={(e) => setChKey(e.target.value)}
+            />
+          </div>
+          <div className="max-h-72 divide-y divide-gray-200/60 overflow-y-auto">
+            {filteredChannels.length === 0 ? (
+              <div className="py-3 text-center text-[12px] text-gray-400">
+                {t("channel_no_match")}
+              </div>
+            ) : (
+              filteredChannels.map((ch) => (
               <ChannelRow
                 key={ch.id}
                 channel={ch}
@@ -171,8 +193,10 @@ function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
                   )
                 }
               />
-            ))}
+              ))
+            )}
           </div>
+          </>
         )}
       </CardContent>
     </Card>

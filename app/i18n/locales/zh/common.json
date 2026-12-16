@@ -455,5 +455,7 @@
   "token_sub_create": "增（POST 创建）",
   "token_sub_update": "改（PUT 更新）",
   "download_range": "下载范围",
-  "download_range_invalid": "结束时间必须晚于开始时间"
+  "download_range_invalid": "结束时间必须晚于开始时间",
+  "channel_search_placeholder": "搜索通道名称/编号",
+  "channel_no_match": "无匹配通道"
 }

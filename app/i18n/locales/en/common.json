@@ -456,5 +456,7 @@
   "token_sub_create": "Create (POST)",
   "token_sub_update": "Update (PUT)",
   "download_range": "Download range",
-  "download_range_invalid": "End must be after start"
+  "download_range_invalid": "End must be after start",
+  "channel_search_placeholder": "Search channel name or id",
+  "channel_no_match": "No matching channels"
 }
