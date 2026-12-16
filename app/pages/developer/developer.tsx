@@ -25,12 +25,19 @@ export default function DeveloperView() {
 
   const onCreate = async () => {
     if (!name.trim()) return;
-    const res = await CreateAPIToken(name.trim());
-    const tok = res.data?.token;
-    if (tok) {
-      setCreatedToken(tok);
-      setName("");
-      refetch();
+    try {
+      const res = await CreateAPIToken(name.trim());
+      // axios 响应 → {code,data,msg} 信封 → 令牌在 data.data.token
+      const tok = res.data?.data?.token;
+      if (tok) {
+        setCreatedToken(tok);
+        setName("");
+        refetch();
+      } else {
+        toast.error(t("token_create_failed"));
+      }
+    } catch (err) {
+      toast.error(String((err as Error)?.message ?? err));
     }
   };
 
