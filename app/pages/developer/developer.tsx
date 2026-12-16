@@ -126,7 +126,7 @@ export default function DeveloperView() {
         </div>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-[15px]">
               {t("developer_docs_title")}
             </CardTitle>
@@ -144,7 +144,7 @@ export default function DeveloperView() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-[15px]">
               {t("token_list_title")}
             </CardTitle>
@@ -156,8 +156,8 @@ export default function DeveloperView() {
               {t("token_refresh")}
             </Button>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex gap-2">
+          <CardContent className="space-y-3 overflow-hidden">
+            <div className="flex flex-wrap gap-2">
               <Input
                 placeholder={t("token_name_placeholder")}
                 value={name}
@@ -183,16 +183,19 @@ export default function DeveloperView() {
                 </div>
               </div>
             ) : null}
-            <Table<APITokenItem>
-              columns={columns}
-              dataSource={items}
-              rowKey="id"
-              size="small"
-              loading={isLoading}
-              pagination={false}
-              scroll={{ x: "max-content" }}
-              locale={{ emptyText: t("token_empty") }}
-            />
+            {/* 上游 containment 写法：overflow-hidden 外壳裁剪表格溢出，表内横向滚动 */}
+            <div className="w-full overflow-hidden">
+              <Table<APITokenItem>
+                columns={columns}
+                dataSource={items}
+                rowKey="id"
+                size="small"
+                loading={isLoading}
+                pagination={false}
+                scroll={{ x: "max-content" }}
+                locale={{ emptyText: t("token_empty") }}
+              />
+            </div>
           </CardContent>
         </Card>
       </div>
