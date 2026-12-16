@@ -108,6 +108,7 @@ export default function DeviceRecordingDetailView() {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const playerRef = useRef<PlayerRef | null>(null);
+  const [nativeUrl, setNativeUrl] = useState("");
 
   const searchParams = new URLSearchParams(window.location.search);
   const [channelId, setChannelId] = useState(searchParams.get("cid") || "");
@@ -282,6 +283,8 @@ export default function DeviceRecordingDetailView() {
       const item = (res as any)?.data?.items?.[0];
       const link = item?.webrtc ? `webrtc:${item.webrtc}` : item?.ws_flv || item?.flv || "";
       if (!link) throw new Error("no play link");
+      // 原生地址（ws-flv/rtsp/flv）：桌面端 webrtc 失败时回退 libmpv 用
+      setNativeUrl(item?.ws_flv || item?.rtsp || item?.flv || "");
       setPlayLink(link);
       playerRef.current?.play(link);
       setPlayState("playing");
@@ -490,7 +493,7 @@ export default function DeviceRecordingDetailView() {
         {/* 播放器区 */}
         <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
           {playState === "playing" && playLink ? (
-            <Player ref={playerRef} link={playLink} />
+            <Player ref={playerRef} link={playLink} nativeUrl={nativeUrl} channelId={channelId} />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-gray-400">
               {playState === "connecting" ? (

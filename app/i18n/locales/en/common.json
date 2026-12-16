@@ -458,5 +458,6 @@
   "download_range": "Download range",
   "download_range_invalid": "End must be after start",
   "channel_search_placeholder": "Search channel name or id",
-  "channel_no_match": "No matching channels"
+  "channel_no_match": "No matching channels",
+  "player_play_failed_hint": "Playback failed: if the stream is H.265, browser WebRTC cannot play it (standard limitation) - please use the desktop client (libmpv native decoding); for H.264 retry or check media server config."
 }

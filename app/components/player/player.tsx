@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 import { Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import logger from "~/lib/logger";
 import { toastError } from "../xui/toast";
 import WebRTCPlayer, { type WebRTCPlayerRef } from "./webrtc-player";
@@ -19,6 +21,10 @@ export type PlayerRef = {
 interface PlayerProps {
   ref: React.RefObject<PlayerRef | null>;
   link?: string;
+  /** 非 WebRTC 原生地址（ws-flv/rtsp/flv），桌面端 webrtc 失败时回退 libmpv 用 */
+  nativeUrl?: string;
+  /** 通道 ID（预留：codec 探测等） */
+  channelId?: string;
 }
 
 // 为什么: WebRTC 是项目唯一保留的播放通道(低延迟+浏览器原生硬解),
@@ -27,10 +33,12 @@ function isWebRTCLink(link: string): boolean {
   return /^webrtc:/i.test(link);
 }
 
-function Player({ ref, link }: PlayerProps) {
+function Player({ ref, link, nativeUrl, channelId }: PlayerProps) {
   const webrtcRef = useRef<WebRTCPlayerRef>(null);
   const currentLinkRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hint, setHint] = useState(false);
+  const { t } = useTranslation("common");
   // 延迟显示加载动画，快速连接时避免闪烁
   const [showSpinner, setShowSpinner] = useState(false);
   const spinnerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -61,6 +69,7 @@ function Player({ ref, link }: PlayerProps) {
       return;
     }
     setLoading(true);
+    setHint(false);
     currentLinkRef.current = link;
     webrtcRef.current?.play(link).catch((e) => {
       logger.error("Player ~ play failed:", e);
@@ -86,10 +95,22 @@ function Player({ ref, link }: PlayerProps) {
     setLoading(false);
   }, []);
 
-  /** WebRTC 协商失败时也关闭加载动画，避免遮挡 warning */
+  /** WebRTC 协商失败：桌面端回退 libmpv 原生播放（H265 等 webrtc 载不了的编码），
+   *  浏览器端显示引导遮罩（H265 浏览器 WebRTC 播不了，请用桌面端） */
   const handlePlayFailed = useCallback(() => {
     setLoading(false);
-  }, []);
+    const bridge = (window as unknown as { owlNativePlayer?: {
+      play: (id: string, url: string) => Promise<unknown>;
+    }}).owlNativePlayer;
+    if (bridge && nativeUrl) {
+      bridge
+        .play("player-" + Math.random().toString(36).slice(2), nativeUrl)
+        .then(() => setHint(false))
+        .catch(() => setHint(true));
+      return;
+    }
+    setHint(true);
+  }, [nativeUrl]);
 
   useImperativeHandle(ref, () => ({ play, destroy }), [play, destroy]);
 
@@ -103,6 +124,13 @@ function Player({ ref, link }: PlayerProps) {
           <div className="flex flex-col items-center gap-2">
             <Loader2 className="w-8 h-8 text-white animate-spin" />
             <span className="text-white/80 text-sm">正在连接...</span>
+          </div>
+        </div>
+      )}
+      {hint && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/80 rounded-lg z-20 p-4">
+          <div className="max-w-sm text-center text-[13px] leading-6 text-white/90">
+            {t("player_play_failed_hint")}
           </div>
         </div>
       )}
