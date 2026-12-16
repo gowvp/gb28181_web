@@ -96,11 +96,9 @@ export default function ApiDocsView() {
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl">
         <div className="mb-2 flex items-center gap-2">
-          <Button
-            variant="ghost"
-            icon={<ArrowLeft className="h-4 w-4" />}
-            onClick={() => navigate("/developer")}
-          />
+          <Button variant="ghost" onClick={() => navigate("/developer")}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
           <span className="text-base font-semibold text-gray-900">
             {t("api_docs_title")}
           </span>

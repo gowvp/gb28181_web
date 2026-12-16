@@ -56,11 +56,9 @@ export default function DeveloperView() {
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            icon={<ArrowLeft className="h-4 w-4" />}
-            onClick={() => navigate("/")}
-          />
+          <Button variant="ghost" onClick={() => navigate("/")}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
           <span className="text-base font-semibold text-gray-900">
             {t("developer_title")}
           </span>
