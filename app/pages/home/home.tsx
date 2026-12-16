@@ -34,14 +34,24 @@ function useNavigationData() {
         name: t("gb_channel"),
         url: "/nchannels",
         icon: Cctv,
-        // /channels, /devices, /playback, /zones 都属于通道管理下的子路由，应激活此菜单项
-        activePaths: ["/nchannels", "/channels", "/devices", "/playback", "/zones", "/gb/sip"],
+        // /channels, /devices, /playback, /zones, /device-recording 都属于通道管理下的子路由，应激活此菜单项
+        activePaths: [
+          "/nchannels",
+          "/channels",
+          "/devices",
+          "/playback",
+          "/zones",
+          "/gb/sip",
+          "/device-recording",
+          "/device-recording/detail",
+        ],
       },
       {
         name: t("alerts"),
         url: "/alerts",
         icon: Bell,
       },
+
       {
         name: t("rtmp_stream"),
         url: "/rtmps",

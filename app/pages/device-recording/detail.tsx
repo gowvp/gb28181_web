@@ -23,6 +23,7 @@ import {
   FindDevicesChannels,
   findDevicesChannelsKey,
 } from "~/service/api/device/device";
+import { GetToken } from "~/service/config/http";
 import {
   BuildDownloadFileUrl,
   GetDeviceDownloadTask,
@@ -587,7 +588,7 @@ export default function DeviceRecordingDetailView() {
                     </div>
                   </div>
                   <a
-                    href={BuildDownloadFileUrl(channelId, f.name)}
+                    href={BuildDownloadFileUrl(channelId, f.name, GetToken() || undefined)}
                     className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-[12px] font-medium text-blue-700 hover:bg-blue-100"
                   >
                     {t("download_to_local")}

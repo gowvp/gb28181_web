@@ -1,5 +1,11 @@
 import type React from "react";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { Loader2 } from "lucide-react";
 import logger from "~/lib/logger";
 import { toastError } from "../xui/toast";
@@ -21,7 +27,7 @@ function isWebRTCLink(link: string): boolean {
   return /^webrtc:/i.test(link);
 }
 
-function Player({ ref }: PlayerProps) {
+function Player({ ref, link }: PlayerProps) {
   const webrtcRef = useRef<WebRTCPlayerRef>(null);
   const currentLinkRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -60,6 +66,13 @@ function Player({ ref }: PlayerProps) {
       logger.error("Player ~ play failed:", e);
     });
   }, []);
+
+  // link prop 变化时自动播放（声明式播放入口）：调用方的命令式 play() 可能在本组件
+  // 挂载前执行（ref 尚为 null，可选链静默吞掉调用），link prop 是可靠的播放触发时机，
+  // 覆盖首挂载场景；后续重播仍走命令式 play()。
+  useEffect(() => {
+    if (link) play(link);
+  }, [link, play]);
 
   const destroy = useCallback(() => {
     logger.info("Player ~ destroy");

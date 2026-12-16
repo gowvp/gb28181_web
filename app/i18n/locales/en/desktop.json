@@ -144,5 +144,6 @@
   "floor_plan_save_to_server": "Save",
   "floor_plan_save_success": "Layout saved to server",
   "floor_plan_save_failed": "Failed to save layout, please retry",
-  "floor_plan_load_server_failed": "Failed to load layout from server, using local cache"
+  "floor_plan_load_server_failed": "Failed to load layout from server, using local cache",
+  "developer": "Developer"
 }

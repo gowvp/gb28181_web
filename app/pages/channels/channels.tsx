@@ -46,10 +46,11 @@ export default function ChannelsView() {
 
   const navigate = useNavigate();
 
-  // Tab 选项：预览、录像、管理
+  // Tab 选项：预览、录像、设备录像、管理（与 recordings.tsx / device-recordings.tsx 的页签卡保持一致）
   const options: { label: string; value: string }[] = [
     { label: t("preview"), value: "/nchannels" },
     { label: t("recordings"), value: "/playback" },
+    { label: t("device_recordings"), value: "/device-recording" },
     { label: t("management"), value: "/devices" },
   ];
 

@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TerminalSquare } from "lucide-react";
 import { useSettings } from "~/components/settings/settings_context";
 import AppTour from "~/components/tour/app-tour";
 import FloorPlanEditor from "./floor_plan";
@@ -683,6 +684,7 @@ function DesktopFab({ i18n, forceOpen, onOpenChange }: {
     { icon: Settings, label: "设置", action: () => { openSettings(); }, tourId: "" },
     { icon: Github, label: "Github", action: () => window.open("https://github.com/gowvp/gb28181"), tourId: "" },
     { icon: Sparkles, label: "Gitee", action: () => window.open("https://gitee.com/gowvp/gb28181"), tourId: "" },
+    { icon: TerminalSquare, label: t("developer"), action: () => navigate("/developer"), tourId: "" },
   ];
 
   /**

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { TerminalSquare } from "lucide-react";
 import { useSettings } from "~/components/settings/settings_context";
 import { logout } from "~/service/api/user/user";
 import { LanguageSwitcher } from "~/components/language-switcher";
@@ -215,6 +216,10 @@ function TopMenuUser({
             >
               <Sparkles className="mr-2 h-4 w-4" />
               Gitee
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate("/developer")}>
+              <TerminalSquare className="mr-2 h-4 w-4" />
+              {t("developer")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
