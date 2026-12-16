@@ -151,11 +151,11 @@ export const API_CATEGORIES: ApiCategory[] = [
       },
       {
         method: "POST", path: "/channels/<ID>/download", desc: { zh: "录像下载（ZLM 录制归档）", en: "Record download (ZLM recording archive)" },
-        params: { zh: "body: start/end Unix 秒", en: "body: start/end unix seconds" },
+        params: { zh: "body: start_time/end_time Unix 秒", en: "body: start_time/end_time unix seconds" },
         example: {
-          curl: "curl -X POST '/channels/<ID>/download?token=<TOKEN>' -H 'Content-Type: application/json' -d '{\"start\":1797000000,\"end\":1797003600}'",
-          python: "requests.post(URL + f'/channels/{cid}/download', json={'start': 1797000000, 'end': 1797003600}, headers=H)",
-          go: "body, _ := json.Marshal(map[string]int64{'start': 1797000000, 'end': 1797003600})",
+          curl: "curl -X POST '/channels/<ID>/download?token=<TOKEN>' -H 'Content-Type: application/json' -d '{\"start_time\":1797000000,\"end_time\":1797003600}'",
+          python: "requests.post(URL + f'/channels/{cid}/download', json={'start_time': 1797000000, 'end_time': 1797003600}, headers=H)",
+          go: "body, _ := json.Marshal(map[string]int64{'start_time': 1797000000, 'end_time': 1797003600})",
         },
       },
       { method: "GET", path: "/channels/<ID>/download", desc: { zh: "下载任务状态", en: "Download task status" } },
