@@ -295,12 +295,49 @@ export default function DeviceRecordingDetailView() {
     }
   };
 
+  // 下载时间范围选择（datetime-local，默认同步选中段或整天）
+  const [rangeStart, setRangeStart] = useState("");
+  const [rangeEnd, setRangeEnd] = useState("");
+
+  useEffect(() => {
+    const [s, e] = selectedSegment
+      ? [selectedSegment.start, selectedSegment.end]
+      : dayRangeSeconds(selectedDate);
+    setRangeStart(dayjs(s * 1000).format("YYYY-MM-DDTHH:mm"));
+    setRangeEnd(dayjs(e * 1000).format("YYYY-MM-DDTHH:mm"));
+  }, [selectedSegment, selectedDate]);
+
   const handleDownload = async () => {
     if (!channelId) return;
     // 未选段时下载整天范围（由用户在设备端裁剪）
     const { start, end } = selectedSegment
       ? { start: selectedSegment.start, end: selectedSegment.end }
       : dayRangeSeconds(selectedDate);
+    try {
+      const res = await StartDeviceDownload(channelId, {
+        start_time: start,
+        end_time: end,
+      });
+      const task = (res as any)?.data as DeviceDownloadTask;
+      setDownloadTask(task ?? { state: "streaming" });
+      message.success(t("download_started"));
+    } catch (err: any) {
+      message.error(
+        String(
+          err?.response?.data?.msg || err?.message || t("download_failed"),
+        ),
+      );
+    }
+  };
+
+  const handleDownloadRange = async () => {
+    if (!channelId || !rangeStart || !rangeEnd) return;
+    const start = dayjs(rangeStart).unix();
+    const end = dayjs(rangeEnd).unix();
+    if (end <= start) {
+      message.error(t("download_range_invalid"));
+      return;
+    }
     try {
       const res = await StartDeviceDownload(channelId, {
         start_time: start,
@@ -542,6 +579,23 @@ export default function DeviceRecordingDetailView() {
                     {selectedSegment
                       ? t("download_segment")
                       : t("download_whole_day")}
+                  </GlassButton>
+                  <input
+                    type="datetime-local"
+                    className="rounded border border-gray-200 px-2 py-1 text-[12px]"
+                    value={rangeStart}
+                    onChange={(e) => setRangeStart(e.target.value)}
+                  />
+                  <span className="text-[12px] text-gray-400">-</span>
+                  <input
+                    type="datetime-local"
+                    className="rounded border border-gray-200 px-2 py-1 text-[12px]"
+                    value={rangeEnd}
+                    onChange={(e) => setRangeEnd(e.target.value)}
+                  />
+                  <GlassButton size="sm" onClick={handleDownloadRange}>
+                    <Download className="mr-1 h-3.5 w-3.5" />
+                    {t("download_range")}
                   </GlassButton>
                   <Button
                     size="small"

@@ -454,5 +454,7 @@
   "token_scope_coverage": "Endpoints covered by each class",
   "token_create_modal_title": "Create Token (select scopes)",
   "token_sub_create": "Create (POST)",
-  "token_sub_update": "Update (PUT)"
+  "token_sub_update": "Update (PUT)",
+  "download_range": "Download range",
+  "download_range_invalid": "End must be after start"
 }
