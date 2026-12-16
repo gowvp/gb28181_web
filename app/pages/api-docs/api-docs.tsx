@@ -1,0 +1,119 @@
+import { useTranslation } from "react-i18next";
+import { useMemo, useState } from "react";
+import { Check, Copy } from "lucide-react";
+import { GlassSearch } from "~/components/ui/glass-search";
+import { cn } from "~/lib/utils";
+import { API_CATEGORIES, genericExample, type ApiEndpoint } from "./api-docs.data";
+
+const METHOD_COLORS: Record<string, string> = {
+  GET: "bg-emerald-500/90",
+  POST: "bg-blue-500/90",
+  PUT: "bg-orange-500/90",
+  DELETE: "bg-red-500/90",
+};
+
+function ExampleBlock({ lang, code }: { lang: string; code: string }) {
+  const { t } = useTranslation("common");
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="relative rounded-lg bg-slate-900 p-3">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-[11px] text-slate-400">{lang}</span>
+        <button
+          type="button"
+          className="flex items-center gap-1 text-[11px] text-slate-300 hover:text-white"
+          onClick={() => {
+            navigator.clipboard.writeText(code);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+        >
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          {copied ? t("api_docs_copied") : t("api_docs_copy")}
+        </button>
+      </div>
+      <pre className="overflow-x-auto whitespace-pre-wrap break-all text-[12px] leading-5 text-slate-100">{code}</pre>
+    </div>
+  );
+}
+
+function EndpointRow({ ep }: { ep: ApiEndpoint }) {
+  const { t, i18n } = useTranslation("common");
+  const [open, setOpen] = useState(false);
+  const lang = i18n.language.startsWith("zh") ? "zh" : "en";
+  const ex = ep.example ?? genericExample(ep);
+  return (
+    <div className="border-b border-slate-200/60 py-3 last:border-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-semibold text-white", METHOD_COLORS[ep.method])}>
+          {ep.method}
+        </span>
+        <code className="font-mono text-[13px] text-slate-800">{ep.path}</code>
+        <span className="text-[12px] text-slate-500">{ep.desc[lang]}</span>
+        {ep.params ? <span className="text-[11px] text-slate-400">({ep.params[lang]})</span> : null}
+        <button
+          type="button"
+          className="ml-auto text-[12px] text-blue-600 hover:text-blue-700"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? t("api_docs_hide_examples") : t("api_docs_show_examples")}
+        </button>
+      </div>
+      {open ? (
+        <div className="mt-2 grid gap-2 md:grid-cols-3">
+          <ExampleBlock lang="curl" code={ex.curl} />
+          <ExampleBlock lang="python" code={ex.python} />
+          <ExampleBlock lang="go" code={ex.go} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default function ApiDocsView() {
+  const { t, i18n } = useTranslation("common");
+  const [key, setKey] = useState("");
+  const lang = i18n.language.startsWith("zh") ? "zh" : "en";
+
+  const categories = useMemo(() => {
+    if (!key) return API_CATEGORIES;
+    const k = key.toLowerCase();
+    return API_CATEGORIES.map((c) => ({
+      ...c,
+      endpoints: c.endpoints.filter(
+        (e) =>
+          e.path.toLowerCase().includes(k) ||
+          e.desc[lang].toLowerCase().includes(k) ||
+          e.method.toLowerCase() === k,
+      ),
+    })).filter((c) => c.endpoints.length > 0);
+  }, [key, lang]);
+
+  return (
+    <div className="bg-transparent p-4 sm:p-6">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-2 text-xl font-semibold text-slate-800">{t("api_docs_title")}</div>
+        <div className="mb-3 text-[13px] leading-6 text-slate-500">{t("api_docs_intro")}</div>
+        <div className="mb-4 rounded-2xl border border-amber-200/70 bg-amber-50/70 p-4">
+          <div className="mb-1 text-[14px] font-semibold text-amber-800">{t("api_docs_auth_title")}</div>
+          <div className="whitespace-pre-line text-[12.5px] leading-6 text-amber-900/90">{t("api_docs_auth_body")}</div>
+          <div className="mt-2 whitespace-pre-line text-[12px] leading-5 text-amber-800/80">{t("api_docs_env_note")}</div>
+        </div>
+        <div className="mb-4">
+          <GlassSearch value={key} onChange={setKey} onSearch={setKey} onClear={() => setKey("")} />
+        </div>
+        {categories.map((c) => (
+          <div
+            key={c.key}
+            className="mb-5 rounded-2xl border border-white/60 bg-white/70 p-4 shadow-[0_4px_16px_rgba(0,0,0,0.05)]"
+          >
+            <div className="mb-2 text-[15px] font-semibold text-slate-700">{c.name[lang]}</div>
+            {c.endpoints.map((e) => (
+              <EndpointRow key={e.method + e.path} ep={e} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

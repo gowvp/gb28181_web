@@ -401,5 +401,16 @@
   "all_devices": "All Devices",
   "all_alarm_methods": "All Methods",
   "all_alarm_levels": "All Levels",
-  "total_items": "Total"
+  "total_items": "Total",
+  "api_docs": "API Docs",
+  "api_docs_title": "API Documentation",
+  "api_docs_intro": "Quick reference for owl platform HTTP APIs. Paths are same-origin relative; <TOKEN> is the login token (Authorization: Bearer <TOKEN> or ?token= query), <ID>/<NAME>/<PATH> are resource identifiers. Internal callback APIs (ZLM/AI webhooks) are out of scope.",
+  "api_docs_search": "Search path / description / method",
+  "api_docs_show_examples": "Examples",
+  "api_docs_hide_examples": "Hide examples",
+  "api_docs_copy": "Copy",
+  "api_docs_copied": "Copied",
+  "api_docs_auth_title": "Token Authorization",
+  "api_docs_auth_body": "1. Obtain: GET /login/key for the RSA public key -> encrypt password -> POST /login returns a JWT token; in the Web UI the token lives in localStorage (GOWVP_TOKEN).\n2. Carry (all three verified): header Authorization: Bearer <TOKEN>; header Authorization: <TOKEN> (Bearer optional); query ?token=<TOKEN>.\n3. Missing credentials always 401.\n4. Alternative: the server-configured APISecret works as an admin credential (equivalent to a top-privilege token).",
+  "api_docs_env_note": "Conventions: <HOST>=platform address (same origin as Web UI), <TOKEN>=token from step 1, <ID>/<NAME>/<PATH>=resource identifiers. Python examples need URL=<HOST>, H={\"Authorization\":\"Bearer <TOKEN>\"}, cid=<channel ID> predefined; go snippets go inside main with net/http and encoding/json imported."
 }

@@ -400,5 +400,16 @@
   "all_devices": "全部设备",
   "all_alarm_methods": "全部方式",
   "all_alarm_levels": "全部级别",
-  "total_items": "共"
+  "total_items": "共",
+  "api_docs": "API 文档",
+  "api_docs_title": "API 接口文档",
+  "api_docs_intro": "owl 平台 HTTP 接口速查。路径为同源相对路径；示例中 <TOKEN> 为登录令牌（Authorization: Bearer <TOKEN> 或 ?token= 查询参数），<ID>/<NAME>/<PATH> 为资源标识。内部回调接口（ZLM/AI webhook）不在本文档范围。",
+  "api_docs_search": "搜索路径 / 描述 / 方法",
+  "api_docs_show_examples": "示例",
+  "api_docs_hide_examples": "收起示例",
+  "api_docs_copy": "复制",
+  "api_docs_copied": "已复制",
+  "api_docs_auth_title": "Token 授权",
+  "api_docs_auth_body": "1. 获取：GET /login/key 取 RSA 公钥 → 密码加密后 POST /login 得 JWT token；Web 界面登录后 token 存于浏览器 localStorage（GOWVP_TOKEN）。\n2. 携带（三种均已实测可用）：请求头 Authorization: Bearer <TOKEN>；请求头 Authorization: <TOKEN>（Bearer 可省）；查询参数 ?token=<TOKEN>。\n3. 无凭证一律 401。\n4. 备选：服务器配置的 APISecret 可直接作管理员凭证（等同最高权限 token）。",
+  "api_docs_env_note": "示例约定：<HOST>=平台地址（与 Web 界面同源），<TOKEN>=上一步所得，<ID>/<NAME>/<PATH>=资源标识。python 示例需预定义 URL=<HOST>、H={\"Authorization\":\"Bearer <TOKEN>\"}、cid=<通道ID>；go 片段需置于 main 函数并导入 net/http、encoding/json 包。"
 }
