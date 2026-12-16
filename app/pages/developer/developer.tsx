@@ -1,14 +1,22 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, BookOpen, Copy, Plus, RefreshCw, ShieldOff, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  Copy,
+  Plus,
+  RefreshCw,
+  ShieldOff,
+} from "lucide-react";
 import { useState } from "react";
-import { Button, Tag } from "antd";
-import type { TableProps } from "antd";
+import { Tag, Button as AntdButton } from "antd";
+import { Button } from "~/components/ui/button";
 import dayjs from "dayjs";
 import { Card, CardContent } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { TableQuery } from "~/components/xui/table-query";
+import { XButtonDelete } from "~/components/xui/button";
 import {
   FindAPITokens,
   CreateAPIToken,
@@ -84,14 +92,18 @@ export default function DeveloperView() {
     toast.success(t("api_docs_copied"));
   };
 
-  // 操作列：有效→作废；已作废→删除（永久删行）
+  // 操作列（上游体系）：已作废→XButtonDelete（Popover 二次确认）；有效→ghost destructive 作废
   const actionCell = (record: APITokenItem) =>
     record.revoked ? (
-      <Button size="small" danger icon={<Trash2 />} onClick={() => onDelete(record.id)}>
-        {t("token_delete")}
-      </Button>
+      <XButtonDelete onConfirm={() => onDelete(record.id)} />
     ) : (
-      <Button size="small" danger icon={<ShieldOff />} onClick={() => onRevoke(record.id)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:text-destructive"
+        onClick={() => onRevoke(record.id)}
+      >
+        <ShieldOff className="h-4 w-4" />
         {t("token_revoke")}
       </Button>
     );
@@ -130,7 +142,11 @@ export default function DeveloperView() {
       key: "created_at",
       render: (v: string) => fmtTime(v, ""),
     },
-    { title: t("token_action"), key: "action", render: (_: unknown, r: APITokenItem) => actionCell(r) },
+    {
+      title: t("token_action"),
+      key: "action",
+      render: (_: unknown, r: APITokenItem) => actionCell(r),
+    },
   ];
 
   // 移动端：卡片列表（不溢出、元素可控）；桌面端：TableQuery 表格
@@ -167,7 +183,8 @@ export default function DeveloperView() {
               {t("token_call_count")} {it.call_count}
             </span>
             <span>
-              {t("token_last_used")} {fmtTime(it.last_used_at, t("token_never_used"))}
+              {t("token_last_used")}{" "}
+              {fmtTime(it.last_used_at, t("token_never_used"))}
             </span>
             <span>
               {t("token_created_at")} {fmtTime(it.created_at, "")}
@@ -181,8 +198,9 @@ export default function DeveloperView() {
   return (
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
+        {/* 返回按钮：上游 detail 页同款 antd Button type=text */}
         <div className="flex items-center gap-2">
-          <Button
+          <AntdButton
             type="text"
             icon={<ArrowLeft className="h-4 w-4" />}
             onClick={() =>
@@ -197,13 +215,18 @@ export default function DeveloperView() {
           {t("developer_intro")}
         </div>
 
-        {/* 文档卡片：普通 flex 行（标题左、按钮右，不堆叠不居中） */}
+        {/* 文档卡片 */}
         <Card>
           <div className="flex items-center justify-between gap-2 p-4 pb-2">
             <span className="text-[15px] font-semibold text-slate-700">
               {t("developer_docs_title")}
             </span>
-            <Button size="small" icon={<BookOpen />} onClick={() => navigate("/api-docs")}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/api-docs")}
+            >
+              <BookOpen className="h-4 w-4" />
               {t("developer_docs_open")}
             </Button>
           </div>
@@ -212,6 +235,7 @@ export default function DeveloperView() {
           </CardContent>
         </Card>
 
+        {/* 令牌管理 */}
         <Card>
           <div className="p-4 pb-2 text-[15px] font-semibold text-slate-700">
             {t("token_list_title")}
@@ -224,10 +248,12 @@ export default function DeveloperView() {
                 onChange={(e) => setName(e.target.value)}
                 className="max-w-xs"
               />
-              <Button type="primary" icon={<Plus />} onClick={onCreate}>
+              <Button size="sm" onClick={onCreate}>
+                <Plus className="h-4 w-4" />
                 {t("token_create")}
               </Button>
-              <Button icon={<RefreshCw />} onClick={refresh}>
+              <Button variant="outline" size="sm" onClick={refresh}>
+                <RefreshCw className="h-4 w-4" />
                 {t("token_refresh")}
               </Button>
             </div>
@@ -238,7 +264,13 @@ export default function DeveloperView() {
                   <code className="break-all font-mono text-[12px]">
                     {createdToken}
                   </code>
-                  <Button size="small" icon={<Copy />} onClick={() => copy(createdToken)} />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => copy(createdToken)}
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
                 </div>
               </div>
             ) : null}
