@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { BookOpen, Copy, Plus, RefreshCw, ShieldOff } from "lucide-react";
+import { ArrowLeft, BookOpen, Copy, Plus, RefreshCw, ShieldOff } from "lucide-react";
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -55,10 +55,17 @@ export default function DeveloperView() {
   return (
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
-        <div>
-          <div className="text-xl font-semibold text-slate-800">{t("developer_title")}</div>
-          <div className="mt-1 text-[13px] leading-6 text-slate-500">{t("developer_intro")}</div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="text"
+            icon={<ArrowLeft className="h-4 w-4" />}
+            onClick={() => navigate("/")}
+          />
+          <span className="text-base font-semibold text-gray-900">
+            {t("developer_title")}
+          </span>
         </div>
+        <div className="text-[13px] leading-6 text-slate-500">{t("developer_intro")}</div>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">

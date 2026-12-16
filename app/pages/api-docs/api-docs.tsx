@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { useMemo, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { ArrowLeft, Check, Copy } from "lucide-react";
+import { useNavigate } from "react-router";
+import { Button } from "~/components/ui/button";
 import { GlassSearch } from "~/components/ui/glass-search";
 import { cn } from "~/lib/utils";
 import { API_CATEGORIES, genericExample, type ApiEndpoint } from "./api-docs.data";
@@ -72,6 +74,7 @@ function EndpointRow({ ep }: { ep: ApiEndpoint }) {
 
 export default function ApiDocsView() {
   const { t, i18n } = useTranslation("common");
+  const navigate = useNavigate();
   const [key, setKey] = useState("");
   const lang = i18n.language.startsWith("zh") ? "zh" : "en";
 
@@ -92,7 +95,16 @@ export default function ApiDocsView() {
   return (
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl">
-        <div className="mb-2 text-xl font-semibold text-slate-800">{t("api_docs_title")}</div>
+        <div className="mb-2 flex items-center gap-2">
+          <Button
+            type="text"
+            icon={<ArrowLeft className="h-4 w-4" />}
+            onClick={() => navigate("/developer")}
+          />
+          <span className="text-base font-semibold text-gray-900">
+            {t("api_docs_title")}
+          </span>
+        </div>
         <div className="mb-3 text-[13px] leading-6 text-slate-500">{t("api_docs_intro")}</div>
         <div className="mb-4 rounded-2xl border border-amber-200/70 bg-amber-50/70 p-4">
           <div className="mb-1 text-[14px] font-semibold text-amber-800">{t("api_docs_auth_title")}</div>
