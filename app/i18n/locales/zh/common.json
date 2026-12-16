@@ -450,5 +450,8 @@
   "token_class_delete": "删",
   "token_class_action": "控制",
   "token_class_legacy": "全(legacy)",
-  "token_scope_coverage": "各类别覆盖的接口"
+  "token_scope_coverage": "各类别覆盖的接口",
+  "token_create_modal_title": "创建令牌（选定权限）",
+  "token_sub_create": "增（POST 创建）",
+  "token_sub_update": "改（PUT 更新）"
 }

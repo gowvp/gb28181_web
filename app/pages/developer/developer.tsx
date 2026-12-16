@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Tag, Button as AntdButton, Checkbox } from "antd";
+import { Tag, Button as AntdButton, Checkbox, Modal } from "antd";
 import type { TableProps } from "antd";
 import { Button } from "~/components/ui/button";
 import dayjs from "dayjs";
@@ -49,6 +49,7 @@ export default function DeveloperView() {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>(["read"]);
+  const [modalOpen, setModalOpen] = useState(false);
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
@@ -72,6 +73,7 @@ export default function DeveloperView() {
       if (tok) {
         setCreatedToken(tok);
         setName("");
+        setModalOpen(false);
         refresh();
       } else {
         toast.error(t("token_create_failed"));
@@ -248,6 +250,39 @@ export default function DeveloperView() {
     </div>
   );
 
+  const allEndpoints = API_CATEGORIES.flatMap((c) => c.endpoints);
+  const coverageGroups = [
+    {
+      key: "read",
+      label: t("token_class_read"),
+      items: allEndpoints.filter((e) => scopeOfClass(e.method, e.path) === "read"),
+    },
+    {
+      key: "create",
+      label: t("token_sub_create"),
+      items: allEndpoints.filter(
+        (e) => scopeOfClass(e.method, e.path) === "write" && e.method === "POST",
+      ),
+    },
+    {
+      key: "update",
+      label: t("token_sub_update"),
+      items: allEndpoints.filter(
+        (e) => scopeOfClass(e.method, e.path) === "write" && e.method === "PUT",
+      ),
+    },
+    {
+      key: "delete",
+      label: t("token_class_delete"),
+      items: allEndpoints.filter((e) => scopeOfClass(e.method, e.path) === "delete"),
+    },
+    {
+      key: "action",
+      label: t("token_class_action"),
+      items: allEndpoints.filter((e) => scopeOfClass(e.method, e.path) === "action"),
+    },
+  ];
+
   return (
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
@@ -294,26 +329,13 @@ export default function DeveloperView() {
           </div>
           <CardContent className="space-y-3 px-4 pb-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Input
-                placeholder={t("token_name_placeholder")}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="max-w-xs"
-              />
-              <Button size="sm" onClick={onCreate}>
+              <AntdButton
+                type="primary"
+                size="small"
+                onClick={() => setModalOpen(true)}
+              >
                 {t("token_create")}
-              </Button>
-              <span className="text-[12px] text-slate-500">{t("token_scopes_title")}:</span>
-              <Checkbox.Group
-                value={scopes}
-                onChange={(vals) => setScopes(vals as string[])}
-                options={[
-                  { label: t("token_class_read"), value: "read" },
-                  { label: t("token_class_write"), value: "write" },
-                  { label: t("token_class_delete"), value: "delete" },
-                  { label: t("token_class_action"), value: "action" },
-                ]}
-              />
+              </AntdButton>
               <details className="w-full">
                 <summary className="cursor-pointer text-[12px] text-blue-600">
                   {t("token_scope_coverage")}
@@ -363,6 +385,54 @@ export default function DeveloperView() {
                 </div>
               </div>
             ) : null}
+            <Modal
+              open={modalOpen}
+              title={t("token_create_modal_title")}
+              okText={t("token_confirm")}
+              cancelText={t("token_cancel")}
+              onOk={onCreate}
+              onCancel={() => setModalOpen(false)}
+            >
+              <div className="space-y-3">
+                <Input
+                  placeholder={t("token_name_placeholder")}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <Checkbox.Group
+                  value={scopes}
+                  onChange={(vals) => setScopes(vals as string[])}
+                  options={[
+                    { label: t("token_class_read"), value: "read" },
+                    { label: t("token_class_write"), value: "write" },
+                    { label: t("token_class_delete"), value: "delete" },
+                    { label: t("token_class_action"), value: "action" },
+                  ]}
+                />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {coverageGroups.map((g) => (
+                    <div
+                      key={g.key}
+                      className="rounded-lg border border-slate-200/60 bg-white/60 p-2"
+                    >
+                      <div className="mb-1 text-[12px] font-semibold text-slate-600">
+                        {g.label}
+                      </div>
+                      <ul className="max-h-40 space-y-0.5 overflow-y-auto">
+                        {g.items.map((e) => (
+                          <li
+                            key={e.method + e.path}
+                            className="text-[11px] text-slate-500"
+                          >
+                            <span className="font-mono">{e.method}</span> {e.path}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Modal>
             {isMobile ? (
               mobileList
             ) : (

@@ -451,5 +451,8 @@
   "token_class_delete": "delete",
   "token_class_action": "action",
   "token_class_legacy": "all(legacy)",
-  "token_scope_coverage": "Endpoints covered by each class"
+  "token_scope_coverage": "Endpoints covered by each class",
+  "token_create_modal_title": "Create Token (select scopes)",
+  "token_sub_create": "Create (POST)",
+  "token_sub_update": "Update (PUT)"
 }
