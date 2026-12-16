@@ -6,6 +6,8 @@ import { Button } from "antd";
 import { GlassSearch } from "~/components/ui/glass-search";
 import { cn } from "~/lib/utils";
 import { API_CATEGORIES, genericExample, type ApiEndpoint } from "./api-docs.data";
+import { scopeOfClass } from "./scope";
+import { Tag } from "antd";
 
 const METHOD_COLORS: Record<string, string> = {
   GET: "bg-emerald-500/90",
@@ -50,6 +52,7 @@ function EndpointRow({ ep }: { ep: ApiEndpoint }) {
         <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-semibold text-white", METHOD_COLORS[ep.method])}>
           {ep.method}
         </span>
+        <Tag>{t("token_class_" + scopeOfClass(ep.method, ep.path))}</Tag>
         <code className="font-mono text-[13px] text-slate-800">{ep.path}</code>
         <span className="text-[12px] text-slate-500">{ep.desc[lang]}</span>
         {ep.params ? <span className="text-[11px] text-slate-400">({ep.params[lang]})</span> : null}

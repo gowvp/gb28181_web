@@ -10,6 +10,8 @@ import dayjs from "dayjs";
 import { Card, CardContent } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { TableQuery } from "~/components/xui/table-query";
+import { API_CATEGORIES } from "~/pages/api-docs/api-docs.data";
+import { scopeOfClass, SCOPE_CLASSES } from "~/pages/api-docs/scope";
 import { XButtonDelete } from "~/components/xui/button";
 import {
   Popover,
@@ -312,6 +314,37 @@ export default function DeveloperView() {
                   { label: t("token_class_action"), value: "action" },
                 ]}
               />
+              <details className="w-full">
+                <summary className="cursor-pointer text-[12px] text-blue-600">
+                  {t("token_scope_coverage")}
+                </summary>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {SCOPE_CLASSES.map((cls) => (
+                    <div
+                      key={cls}
+                      className="rounded-lg border border-slate-200/60 bg-white/60 p-2"
+                    >
+                      <div className="mb-1 text-[12px] font-semibold text-slate-600">
+                        {t("token_class_" + cls)}
+                      </div>
+                      <ul className="space-y-0.5">
+                        {API_CATEGORIES.flatMap((cat) =>
+                          cat.endpoints
+                            .filter((e) => scopeOfClass(e.method, e.path) === cls)
+                            .map((e) => (
+                              <li
+                                key={e.method + e.path}
+                                className="text-[11px] text-slate-500"
+                              >
+                                <span className="font-mono">{e.method}</span> {e.path}
+                              </li>
+                            )),
+                        )}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </details>
             </div>
             {createdToken ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-[12.5px] text-amber-900">
