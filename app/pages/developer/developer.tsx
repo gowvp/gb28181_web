@@ -57,7 +57,7 @@ export default function DeveloperView() {
       <div className="mx-auto max-w-5xl space-y-4">
         <div className="flex items-center gap-2">
           <Button
-            type="text"
+            variant="ghost"
             icon={<ArrowLeft className="h-4 w-4" />}
             onClick={() => navigate("/")}
           />

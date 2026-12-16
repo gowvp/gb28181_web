@@ -97,7 +97,7 @@ export default function ApiDocsView() {
       <div className="mx-auto max-w-5xl">
         <div className="mb-2 flex items-center gap-2">
           <Button
-            type="text"
+            variant="ghost"
             icon={<ArrowLeft className="h-4 w-4" />}
             onClick={() => navigate("/developer")}
           />
