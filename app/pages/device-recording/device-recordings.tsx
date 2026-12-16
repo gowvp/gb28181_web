@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { GlassButton } from "~/components/ui/glass-button";
 import { GlassSegment } from "~/components/ui/glass-segment";
 import { cn } from "~/lib/utils";
+import { isAlarmChannel } from "~/lib/gb-channel-type";
 import {
   FindDevicesChannels,
   findDevicesChannelsKey,
@@ -97,7 +98,10 @@ function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const [chKey, setChKey] = useState("");
-  const channels = device.children || [];
+  // 报警通道（GB28181 类型 134/135）无视频流与录像回放，不进列表
+  const channels = (device.children || []).filter(
+    (ch) => !isAlarmChannel(ch.channel_id),
+  );
   const filteredChannels = chKey
     ? channels.filter(
         (c) =>
