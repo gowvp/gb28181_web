@@ -21,7 +21,8 @@ export default function DeveloperView() {
     queryKey: [findAPITokensKey],
     queryFn: () => FindAPITokens(),
   });
-  const items = data?.data?.items ?? [];
+  // axios 响应 → 信封 {code,data,msg} → data.items（三层）
+  const items = data?.data?.data?.items ?? [];
 
   const onCreate = async () => {
     if (!name.trim()) return;
