@@ -107,11 +107,18 @@ export default function ApiDocsView() {
             {t("api_docs_title")}
           </span>
         </div>
-        <div className="mb-3 text-[13px] leading-6 text-slate-500">{t("api_docs_intro")}</div>
-        <div className="mb-4 rounded-2xl border border-amber-200/70 bg-amber-50/70 p-4">
-          <div className="mb-1 text-[14px] font-semibold text-amber-800">{t("api_docs_auth_title")}</div>
-          <div className="whitespace-pre-line text-[12.5px] leading-6 text-amber-900/90">{t("api_docs_auth_body")}</div>
-          <div className="mt-2 whitespace-pre-line text-[12px] leading-5 text-amber-800/80">{t("api_docs_env_note")}</div>
+        <div className="mb-4 rounded-2xl border border-slate-200 bg-white/70 p-4">
+          <div className="mb-2 text-[14px] font-semibold text-slate-700">
+            {t("api_docs_quickstart_title")}
+          </div>
+          <ol className="space-y-1.5 text-[12.5px] leading-6 text-slate-600">
+            <li><b>1.</b> {t("api_docs_qs_step1")}</li>
+            <li><b>2.</b> {t("api_docs_qs_step2")}</li>
+            <li><b>3.</b> {t("api_docs_qs_step3")}</li>
+          </ol>
+          <div className="mt-2 text-[11.5px] leading-5 text-slate-400">
+            {t("api_docs_qs_note")}
+          </div>
         </div>
         <div className="mb-4">
           <GlassSearch value={key} onChange={setKey} onSearch={setKey} onClear={() => setKey("")} />

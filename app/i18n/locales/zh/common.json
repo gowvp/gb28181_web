@@ -438,5 +438,10 @@
   "token_delete": "删除",
   "token_revoke_confirm": "确认作废吗?",
   "token_cancel": "取消",
-  "token_confirm": "确认"
+  "token_confirm": "确认",
+  "api_docs_quickstart_title": "快速开始",
+  "api_docs_qs_step1": "获取令牌：「开发者选项」页创建（明文仅显示一次），或 POST /login 登录取 JWT",
+  "api_docs_qs_step2": "携带凭证（二者任选其一）：请求头 Authorization: Bearer <TOKEN>；或查询参数 ?token=<TOKEN>",
+  "api_docs_qs_step3": "错误语义：无令牌 / 令牌无效 / 令牌已作废 一律 401（curl / python / go 三语真机实测 2026-12-16：有效 200，无令牌与作废 401）",
+  "api_docs_qs_note": "约定：<HOST>=平台地址，<TOKEN>=第 1 步所得，<ID>/<NAME>/<PATH>=资源标识；python 示例需预定义 URL / H / cid；go 片段置于 main 函数并导入 net/http、encoding/json。"
 }
