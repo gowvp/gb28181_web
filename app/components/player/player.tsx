@@ -8,7 +8,6 @@ import {
 } from "react";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useTranslation } from "react-i18next";
 import logger from "~/lib/logger";
 import { toastError } from "../xui/toast";
 import WebRTCPlayer, { type WebRTCPlayerRef } from "./webrtc-player";
