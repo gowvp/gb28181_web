@@ -61,7 +61,7 @@ export type DevicePlaybackResponse = {
     flv: string;
     rtmp: string;
     rtsp: string;
-    ws_flv?: string;
+    "ws-flv"?: string;
     webrtc?: string;
     hls?: string;
   }>;

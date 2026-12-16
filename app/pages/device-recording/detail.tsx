@@ -281,10 +281,10 @@ export default function DeviceRecordingDetailView() {
         end_time: seg.end,
       });
       const item = (res as any)?.data?.items?.[0];
-      const link = item?.webrtc ? `webrtc:${item.webrtc}` : item?.ws_flv || item?.flv || "";
+      const link = item?.webrtc ? `webrtc:${item.webrtc}` : item?.["ws-flv"] || item?.flv || "";
       if (!link) throw new Error("no play link");
       // 原生地址（ws-flv/rtsp/flv）：桌面端 webrtc 失败时回退 libmpv 用
-      setNativeUrl(item?.ws_flv || item?.rtsp || item?.flv || "");
+      setNativeUrl(item?.["ws-flv"] || item?.flv || item?.rtsp || item?.rtmp || "");
       setPlayLink(link);
       playerRef.current?.play(link);
       setPlayState("playing");
