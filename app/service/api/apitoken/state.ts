@@ -1,6 +1,7 @@
 /**
  * 平台 API 访问令牌（后端 api_tokens 表）。
  * 独立于登录 JWT，供脚本/集成调用方使用；列表仅返回掩码，明文仅创建时返回一次。
+ * 响应为平台信封结构 {code, data, msg}。
  */
 export type APITokenItem = {
   id: number;
@@ -17,12 +18,13 @@ export type APITokenItem = {
 };
 
 export type FindAPITokensResponse = {
-  items: APITokenItem[];
+  code: number;
+  data: { items: APITokenItem[] };
+  msg: string;
 };
 
 export type CreateAPITokenResponse = {
-  id: number;
-  name: string;
-  /** 明文令牌（仅本次返回） */
-  token: string;
+  code: number;
+  data: { id: number; name: string; token: string };
+  msg: string;
 };
