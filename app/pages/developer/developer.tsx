@@ -1,16 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-  ArrowLeft,
-  BookOpen,
-  Copy,
-  Plus,
-  RefreshCw,
-  ShieldOff,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Tag, Button as AntdButton } from "antd";
+import type { TableProps } from "antd";
 import { Button } from "~/components/ui/button";
 import dayjs from "dayjs";
 import { Card, CardContent } from "~/components/ui/card";
@@ -103,7 +97,6 @@ export default function DeveloperView() {
         className="text-destructive hover:text-destructive"
         onClick={() => onRevoke(record.id)}
       >
-        <ShieldOff className="h-4 w-4" />
         {t("token_revoke")}
       </Button>
     );
@@ -226,7 +219,6 @@ export default function DeveloperView() {
               size="sm"
               onClick={() => navigate("/api-docs")}
             >
-              <BookOpen className="h-4 w-4" />
               {t("developer_docs_open")}
             </Button>
           </div>
@@ -249,12 +241,7 @@ export default function DeveloperView() {
                 className="max-w-xs"
               />
               <Button size="sm" onClick={onCreate}>
-                <Plus className="h-4 w-4" />
                 {t("token_create")}
-              </Button>
-              <Button variant="outline" size="sm" onClick={refresh}>
-                <RefreshCw className="h-4 w-4" />
-                {t("token_refresh")}
               </Button>
             </div>
             {createdToken ? (
@@ -265,11 +252,11 @@ export default function DeveloperView() {
                     {createdToken}
                   </code>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     onClick={() => copy(createdToken)}
                   >
-                    <Copy className="h-4 w-4" />
+                    {t("api_docs_copy")}
                   </Button>
                 </div>
               </div>
