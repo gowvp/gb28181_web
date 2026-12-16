@@ -3,11 +3,17 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, BookOpen, Copy, Plus, RefreshCw, ShieldOff } from "lucide-react";
 import { useState } from "react";
-import { Button } from "antd";
+import { Button, Table, Tag } from "antd";
+import type { TableProps } from "antd";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
-import { Badge } from "~/components/ui/badge";
-import { FindAPITokens, CreateAPIToken, RevokeAPIToken, findAPITokensKey } from "~/service/api/apitoken/apitoken";
+import {
+  FindAPITokens,
+  CreateAPIToken,
+  RevokeAPIToken,
+  findAPITokensKey,
+} from "~/service/api/apitoken/apitoken";
+import type { APITokenItem } from "~/service/api/apitoken/state";
 import { toast } from "sonner";
 
 export default function DeveloperView() {
@@ -28,7 +34,6 @@ export default function DeveloperView() {
     if (!name.trim()) return;
     try {
       const res = await CreateAPIToken(name.trim());
-      // axios 响应 → {code,data,msg} 信封 → 令牌在 data.data.token
       const tok = res.data?.data?.token;
       if (tok) {
         setCreatedToken(tok);
@@ -52,6 +57,53 @@ export default function DeveloperView() {
     toast.success(t("api_docs_copied"));
   };
 
+  // 上游 detail 页同款 antd Table：移动端 scroll、Tag 徽章、small 尺寸
+  const columns: TableProps<APITokenItem>["columns"] = [
+    { title: t("token_name"), dataIndex: "name", key: "name" },
+    {
+      title: "Token",
+      dataIndex: "token_masked",
+      key: "token_masked",
+      render: (v: string) => (
+        <span className="font-mono text-[11.5px] text-slate-500">{v}</span>
+      ),
+    },
+    {
+      title: t("token_status"),
+      dataIndex: "revoked",
+      key: "revoked",
+      render: (revoked: boolean) =>
+        revoked ? (
+          <Tag>{t("token_status_revoked")}</Tag>
+        ) : (
+          <Tag color="green">{t("token_status_active")}</Tag>
+        ),
+    },
+    { title: t("token_call_count"), dataIndex: "call_count", key: "call_count" },
+    {
+      title: t("token_last_used"),
+      dataIndex: "last_used_at",
+      key: "last_used_at",
+      render: (v: string | null) => v ?? t("token_never_used"),
+    },
+    {
+      title: t("token_created_at"),
+      dataIndex: "created_at",
+      key: "created_at",
+      render: (v: string) => v,
+    },
+    {
+      title: t("token_action"),
+      key: "action",
+      render: (_: unknown, record: APITokenItem) =>
+        record.revoked ? null : (
+          <Button size="small" danger icon={<ShieldOff />} onClick={() => onRevoke(record.id)}>
+            {t("token_revoke")}
+          </Button>
+        ),
+    },
+  ];
+
   return (
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
@@ -67,12 +119,20 @@ export default function DeveloperView() {
             {t("developer_title")}
           </span>
         </div>
-        <div className="text-[13px] leading-6 text-slate-500">{t("developer_intro")}</div>
+        <div className="text-[13px] leading-6 text-slate-500">
+          {t("developer_intro")}
+        </div>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-[15px]">{t("developer_docs_title")}</CardTitle>
-            <Button size="small" icon={<BookOpen />} onClick={() => navigate("/api-docs")}>
+            <CardTitle className="text-[15px]">
+              {t("developer_docs_title")}
+            </CardTitle>
+            <Button
+              size="small"
+              icon={<BookOpen />}
+              onClick={() => navigate("/api-docs")}
+            >
               {t("developer_docs_open")}
             </Button>
           </CardHeader>
@@ -83,8 +143,14 @@ export default function DeveloperView() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-[15px]">{t("token_list_title")}</CardTitle>
-            <Button size="small" icon={<RefreshCw />} onClick={() => refetch()}>
+            <CardTitle className="text-[15px]">
+              {t("token_list_title")}
+            </CardTitle>
+            <Button
+              size="small"
+              icon={<RefreshCw />}
+              onClick={() => refetch()}
+            >
               {t("token_refresh")}
             </Button>
           </CardHeader>
@@ -104,58 +170,27 @@ export default function DeveloperView() {
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-[12.5px] text-amber-900">
                 <div className="mb-1">{t("token_created")}</div>
                 <div className="flex items-center gap-2">
-                  <code className="break-all font-mono text-[12px]">{createdToken}</code>
-                  <Button size="small" icon={<Copy />} onClick={() => copy(createdToken)} />
+                  <code className="break-all font-mono text-[12px]">
+                    {createdToken}
+                  </code>
+                  <Button
+                    size="small"
+                    icon={<Copy />}
+                    onClick={() => copy(createdToken)}
+                  />
                 </div>
               </div>
             ) : null}
-            <div className="overflow-x-auto">
-              <table className="w-full text-[12.5px]">
-                <thead>
-                  <tr className="border-b text-left text-slate-500">
-                    <th className="py-2 pr-3 font-medium">{t("token_name")}</th>
-                    <th className="py-2 pr-3 font-medium">Token</th>
-                    <th className="py-2 pr-3 font-medium">{t("token_status")}</th>
-                    <th className="py-2 pr-3 font-medium">{t("token_call_count")}</th>
-                    <th className="py-2 pr-3 font-medium">{t("token_last_used")}</th>
-                    <th className="py-2 pr-3 font-medium">{t("token_created_at")}</th>
-                    <th className="py-2 font-medium">{t("token_action")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.length === 0 && !isLoading ? (
-                    <tr>
-                      <td colSpan={7} className="py-4 text-center text-slate-400">
-                        {t("token_empty")}
-                      </td>
-                    </tr>
-                  ) : null}
-                  {items.map((it) => (
-                    <tr key={it.id} className="border-b border-slate-100">
-                      <td className="py-2 pr-3">{it.name}</td>
-                      <td className="py-2 pr-3 font-mono text-[11.5px] text-slate-500">{it.token_masked}</td>
-                      <td className="py-2 pr-3">
-                        <Badge variant={it.revoked ? "secondary" : "default"}>
-                          {it.revoked ? t("token_status_revoked") : t("token_status_active")}
-                        </Badge>
-                      </td>
-                      <td className="py-2 pr-3">{it.call_count}</td>
-                      <td className="py-2 pr-3 text-slate-500">
-                        {it.last_used_at ? it.last_used_at : t("token_never_used")}
-                      </td>
-                      <td className="py-2 pr-3 text-slate-500">{it.created_at}</td>
-                      <td className="py-2">
-                        {it.revoked ? null : (
-                          <Button size="small" danger icon={<ShieldOff />} onClick={() => onRevoke(it.id)}>
-                            {t("token_revoke")}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table<APITokenItem>
+              columns={columns}
+              dataSource={items}
+              rowKey="id"
+              size="small"
+              loading={isLoading}
+              pagination={false}
+              scroll={{ x: "max-content" }}
+              locale={{ emptyText: t("token_empty") }}
+            />
           </CardContent>
         </Card>
       </div>
