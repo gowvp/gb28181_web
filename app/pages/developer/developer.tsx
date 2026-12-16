@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Tag, Button as AntdButton } from "antd";
+import { Tag, Button as AntdButton, Checkbox } from "antd";
 import type { TableProps } from "antd";
 import { Button } from "~/components/ui/button";
 import dayjs from "dayjs";
@@ -46,6 +46,7 @@ export default function DeveloperView() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<string[]>(["read"]);
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
@@ -64,7 +65,7 @@ export default function DeveloperView() {
   const onCreate = async () => {
     if (!name.trim()) return;
     try {
-      const res = await CreateAPIToken(name.trim());
+      const res = await CreateAPIToken(name.trim(), scopes);
       const tok = res.data?.data?.token;
       if (tok) {
         setCreatedToken(tok);
@@ -164,6 +165,19 @@ export default function DeveloperView() {
           <Tag>{t("token_status_revoked")}</Tag>
         ) : (
           <Tag color="green">{t("token_status_active")}</Tag>
+        ),
+    },
+    {
+      title: t("token_scopes_title"),
+      dataIndex: "scopes",
+      key: "scopes",
+      render: (sc: string[]) =>
+        sc.length === 0 ? (
+          <Tag color="orange">{t("token_class_legacy")}</Tag>
+        ) : (
+          sc.map((s) => (
+            <Tag key={s}>{t("token_class_" + s)}</Tag>
+          ))
         ),
     },
     { title: t("token_call_count"), dataIndex: "call_count", key: "call_count" },
@@ -287,6 +301,17 @@ export default function DeveloperView() {
               <Button size="sm" onClick={onCreate}>
                 {t("token_create")}
               </Button>
+              <span className="text-[12px] text-slate-500">{t("token_scopes_title")}:</span>
+              <Checkbox.Group
+                value={scopes}
+                onChange={(vals) => setScopes(vals as string[])}
+                options={[
+                  { label: t("token_class_read"), value: "read" },
+                  { label: t("token_class_write"), value: "write" },
+                  { label: t("token_class_delete"), value: "delete" },
+                  { label: t("token_class_action"), value: "action" },
+                ]}
+              />
             </div>
             {createdToken ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-[12.5px] text-amber-900">

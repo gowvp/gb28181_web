@@ -444,5 +444,11 @@
   "api_docs_qs_step1": "Get a token: create on the Developer Options page (plaintext shown once), or POST /login for a JWT",
   "api_docs_qs_step2": "Carry credentials (either one): header Authorization: Bearer <TOKEN>; or query ?token=<TOKEN>",
   "api_docs_qs_step3": "Error semantics: missing / invalid / revoked token all return 401 (curl / python / go verified live on 2026-12-16: valid 200, missing & revoked 401)",
-  "api_docs_qs_note": "Conventions: <HOST>=platform address, <TOKEN>=step-1 token, <ID>/<NAME>/<PATH>=resource identifiers; python examples predefine URL / H / cid; go snippets go inside main with net/http and encoding/json imported."
+  "api_docs_qs_note": "Conventions: <HOST>=platform address, <TOKEN>=step-1 token, <ID>/<NAME>/<PATH>=resource identifiers; python examples predefine URL / H / cid; go snippets go inside main with net/http and encoding/json imported.",
+  "token_scopes_title": "Scopes",
+  "token_class_read": "read",
+  "token_class_write": "write",
+  "token_class_delete": "delete",
+  "token_class_action": "action",
+  "token_class_legacy": "all(legacy)"
 }
