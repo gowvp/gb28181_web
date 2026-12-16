@@ -1,12 +1,14 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, BookOpen, Copy, Plus, RefreshCw, ShieldOff } from "lucide-react";
 import { useState } from "react";
-import { Button, Table, Tag } from "antd";
+import { Button, Tag } from "antd";
 import type { TableProps } from "antd";
+import dayjs from "dayjs";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
+import { TableQuery } from "~/components/xui/table-query";
 import {
   FindAPITokens,
   CreateAPIToken,
@@ -15,7 +17,16 @@ import {
 } from "~/service/api/apitoken/apitoken";
 import type { APITokenItem } from "~/service/api/apitoken/state";
 import { toast } from "sonner";
-import dayjs from "dayjs";
+
+// 上游 glass 表格卡片外壳（rtmp.tsx 同款）
+const GLASS_CARD_STYLE: React.CSSProperties = {
+  background: "rgba(255,255,255,0.70)",
+  backdropFilter: "blur(40px)",
+  WebkitBackdropFilter: "blur(40px)",
+  border: "1px solid rgba(255,255,255,0.6)",
+  boxShadow:
+    "0 4px 16px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.9)",
+};
 
 export default function DeveloperView() {
   const { t } = useTranslation("common");
@@ -23,13 +34,6 @@ export default function DeveloperView() {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [createdToken, setCreatedToken] = useState<string | null>(null);
-
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: [findAPITokensKey],
-    queryFn: () => FindAPITokens(),
-  });
-  // axios 响应 → 信封 {code,data,msg} → data.items（三层）
-  const items = data?.data?.data?.items ?? [];
 
   const onCreate = async () => {
     if (!name.trim()) return;
@@ -39,7 +43,7 @@ export default function DeveloperView() {
       if (tok) {
         setCreatedToken(tok);
         setName("");
-        refetch();
+        qc.invalidateQueries({ queryKey: [findAPITokensKey] });
       } else {
         toast.error(t("token_create_failed"));
       }
@@ -50,7 +54,7 @@ export default function DeveloperView() {
 
   const onRevoke = async (id: number) => {
     await RevokeAPIToken(id);
-    refetch();
+    qc.invalidateQueries({ queryKey: [findAPITokensKey] });
   };
 
   const copy = (text: string) => {
@@ -58,7 +62,13 @@ export default function DeveloperView() {
     toast.success(t("api_docs_copied"));
   };
 
-  // 上游 detail 页同款 antd Table：移动端 scroll、Tag 徽章、small 尺寸
+  // TableQuery 的 fetchFn 约定：返回信封 {data:{items,total}}
+  const fetchTokens = async () => {
+    const res = await FindAPITokens();
+    const items = res.data?.data?.items ?? [];
+    return { data: { items, total: items.length } };
+  };
+
   const columns: TableProps<APITokenItem>["columns"] = [
     { title: t("token_name"), dataIndex: "name", key: "name" },
     {
@@ -126,15 +136,11 @@ export default function DeveloperView() {
         </div>
 
         <Card>
-          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+          <CardHeader className="flex items-center justify-between">
             <CardTitle className="text-[15px]">
               {t("developer_docs_title")}
             </CardTitle>
-            <Button
-              size="small"
-              icon={<BookOpen />}
-              onClick={() => navigate("/api-docs")}
-            >
+            <Button size="small" icon={<BookOpen />} onClick={() => navigate("/api-docs")}>
               {t("developer_docs_open")}
             </Button>
           </CardHeader>
@@ -144,20 +150,13 @@ export default function DeveloperView() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+          <CardHeader>
             <CardTitle className="text-[15px]">
               {t("token_list_title")}
             </CardTitle>
-            <Button
-              size="small"
-              icon={<RefreshCw />}
-              onClick={() => refetch()}
-            >
-              {t("token_refresh")}
-            </Button>
           </CardHeader>
-          <CardContent className="space-y-3 overflow-hidden">
-            <div className="flex flex-wrap gap-2">
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 placeholder={t("token_name_placeholder")}
                 value={name}
@@ -167,6 +166,12 @@ export default function DeveloperView() {
               <Button type="primary" icon={<Plus />} onClick={onCreate}>
                 {t("token_create")}
               </Button>
+              <Button
+                icon={<RefreshCw />}
+                onClick={() => qc.invalidateQueries({ queryKey: [findAPITokensKey] })}
+              >
+                {t("token_refresh")}
+              </Button>
             </div>
             {createdToken ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-[12.5px] text-amber-900">
@@ -175,25 +180,17 @@ export default function DeveloperView() {
                   <code className="break-all font-mono text-[12px]">
                     {createdToken}
                   </code>
-                  <Button
-                    size="small"
-                    icon={<Copy />}
-                    onClick={() => copy(createdToken)}
-                  />
+                  <Button size="small" icon={<Copy />} onClick={() => copy(createdToken)} />
                 </div>
               </div>
             ) : null}
-            {/* 上游 containment 写法：overflow-hidden 外壳裁剪表格溢出，表内横向滚动 */}
-            <div className="w-full overflow-hidden">
-              <Table<APITokenItem>
+            {/* 上游 glass 表格卡片 + TableQuery（XTable 移动端安全） */}
+            <div className="w-full overflow-hidden rounded-[20px]" style={GLASS_CARD_STYLE}>
+              <TableQuery
+                queryKey={findAPITokensKey}
+                fetchFn={fetchTokens}
                 columns={columns}
-                dataSource={items}
-                rowKey="id"
-                size="small"
-                loading={isLoading}
-                pagination={false}
-                scroll={{ x: "max-content" }}
-                locale={{ emptyText: t("token_empty") }}
+                defaultFilters={{ page: 1, size: 50 }}
               />
             </div>
           </CardContent>
