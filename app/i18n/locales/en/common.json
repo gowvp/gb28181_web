@@ -435,5 +435,6 @@
   "token_created_at": "Created",
   "token_action": "Actions",
   "token_empty": "No tokens yet",
-  "token_create_failed": "Failed to create token"
+  "token_create_failed": "Failed to create token",
+  "token_delete": "Delete"
 }

@@ -1,18 +1,19 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, BookOpen, Copy, Plus, RefreshCw, ShieldOff } from "lucide-react";
+import { ArrowLeft, BookOpen, Copy, Plus, RefreshCw, ShieldOff, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button, Tag } from "antd";
 import type { TableProps } from "antd";
 import dayjs from "dayjs";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { Card, CardContent } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { TableQuery } from "~/components/xui/table-query";
 import {
   FindAPITokens,
   CreateAPIToken,
   RevokeAPIToken,
+  DeleteAPIToken,
   findAPITokensKey,
 } from "~/service/api/apitoken/apitoken";
 import type { APITokenItem } from "~/service/api/apitoken/state";
@@ -28,12 +29,28 @@ const GLASS_CARD_STYLE: React.CSSProperties = {
     "0 4px 16px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.9)",
 };
 
+const fmtTime = (v: string | null, never: string) =>
+  v ? dayjs(v).format("YYYY-MM-DD HH:mm:ss") : never;
+
 export default function DeveloperView() {
-  const { t } = useTranslation("common");
+  const { t, i18n } = useTranslation("common");
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+
+  const { data, isLoading } = useQuery({
+    queryKey: [findAPITokensKey],
+    queryFn: async () => {
+      const res = await FindAPITokens();
+      const items = res.data?.data?.items ?? [];
+      return { data: { items, total: items.length } };
+    },
+  });
+  const items: APITokenItem[] = data?.data?.items ?? [];
+
+  const refresh = () => qc.invalidateQueries({ queryKey: [findAPITokensKey] });
 
   const onCreate = async () => {
     if (!name.trim()) return;
@@ -43,7 +60,7 @@ export default function DeveloperView() {
       if (tok) {
         setCreatedToken(tok);
         setName("");
-        qc.invalidateQueries({ queryKey: [findAPITokensKey] });
+        refresh();
       } else {
         toast.error(t("token_create_failed"));
       }
@@ -54,7 +71,12 @@ export default function DeveloperView() {
 
   const onRevoke = async (id: number) => {
     await RevokeAPIToken(id);
-    qc.invalidateQueries({ queryKey: [findAPITokensKey] });
+    refresh();
+  };
+
+  const onDelete = async (id: number) => {
+    await DeleteAPIToken(id);
+    refresh();
   };
 
   const copy = (text: string) => {
@@ -62,12 +84,17 @@ export default function DeveloperView() {
     toast.success(t("api_docs_copied"));
   };
 
-  // TableQuery 的 fetchFn 约定：返回信封 {data:{items,total}}
-  const fetchTokens = async () => {
-    const res = await FindAPITokens();
-    const items = res.data?.data?.items ?? [];
-    return { data: { items, total: items.length } };
-  };
+  // 操作列：有效→作废；已作废→删除（永久删行）
+  const actionCell = (record: APITokenItem) =>
+    record.revoked ? (
+      <Button size="small" danger icon={<Trash2 />} onClick={() => onDelete(record.id)}>
+        {t("token_delete")}
+      </Button>
+    ) : (
+      <Button size="small" danger icon={<ShieldOff />} onClick={() => onRevoke(record.id)}>
+        {t("token_revoke")}
+      </Button>
+    );
 
   const columns: TableProps<APITokenItem>["columns"] = [
     { title: t("token_name"), dataIndex: "name", key: "name" },
@@ -95,26 +122,61 @@ export default function DeveloperView() {
       title: t("token_last_used"),
       dataIndex: "last_used_at",
       key: "last_used_at",
-      render: (v: string | null) =>
-        v ? dayjs(v).format("YYYY-MM-DD HH:mm:ss") : t("token_never_used"),
+      render: (v: string | null) => fmtTime(v, t("token_never_used")),
     },
     {
       title: t("token_created_at"),
       dataIndex: "created_at",
       key: "created_at",
-      render: (v: string) => dayjs(v).format("YYYY-MM-DD HH:mm:ss"),
+      render: (v: string) => fmtTime(v, ""),
     },
-    {
-      title: t("token_action"),
-      key: "action",
-      render: (_: unknown, record: APITokenItem) =>
-        record.revoked ? null : (
-          <Button size="small" danger icon={<ShieldOff />} onClick={() => onRevoke(record.id)}>
-            {t("token_revoke")}
-          </Button>
-        ),
-    },
+    { title: t("token_action"), key: "action", render: (_: unknown, r: APITokenItem) => actionCell(r) },
   ];
+
+  // 移动端：卡片列表（不溢出、元素可控）；桌面端：TableQuery 表格
+  const mobileList = (
+    <div className="space-y-2">
+      {items.length === 0 && !isLoading ? (
+        <div className="py-4 text-center text-[12.5px] text-slate-400">
+          {t("token_empty")}
+        </div>
+      ) : null}
+      {items.map((it) => (
+        <div
+          key={it.id}
+          className="rounded-xl border border-slate-200/60 bg-white/70 p-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-[13px] font-medium text-slate-800">
+                {it.name}
+              </span>
+              {it.revoked ? (
+                <Tag>{t("token_status_revoked")}</Tag>
+              ) : (
+                <Tag color="green">{t("token_status_active")}</Tag>
+              )}
+            </div>
+            {actionCell(it)}
+          </div>
+          <div className="mt-1 break-all font-mono text-[11px] text-slate-500">
+            {it.token_masked}
+          </div>
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+            <span>
+              {t("token_call_count")} {it.call_count}
+            </span>
+            <span>
+              {t("token_last_used")} {fmtTime(it.last_used_at, t("token_never_used"))}
+            </span>
+            <span>
+              {t("token_created_at")} {fmtTime(it.created_at, "")}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div className="bg-transparent p-4 sm:p-6">
@@ -135,27 +197,26 @@ export default function DeveloperView() {
           {t("developer_intro")}
         </div>
 
+        {/* 文档卡片：普通 flex 行（标题左、按钮右，不堆叠不居中） */}
         <Card>
-          <CardHeader className="flex items-center justify-between">
-            <CardTitle className="text-[15px]">
+          <div className="flex items-center justify-between gap-2 p-4 pb-2">
+            <span className="text-[15px] font-semibold text-slate-700">
               {t("developer_docs_title")}
-            </CardTitle>
+            </span>
             <Button size="small" icon={<BookOpen />} onClick={() => navigate("/api-docs")}>
               {t("developer_docs_open")}
             </Button>
-          </CardHeader>
-          <CardContent className="text-[12.5px] text-slate-500">
+          </div>
+          <CardContent className="px-4 pb-4 text-[12.5px] text-slate-500">
             {t("developer_docs_desc")}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="text-[15px]">
-              {t("token_list_title")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+          <div className="p-4 pb-2 text-[15px] font-semibold text-slate-700">
+            {t("token_list_title")}
+          </div>
+          <CardContent className="space-y-3 px-4 pb-4">
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 placeholder={t("token_name_placeholder")}
@@ -166,10 +227,7 @@ export default function DeveloperView() {
               <Button type="primary" icon={<Plus />} onClick={onCreate}>
                 {t("token_create")}
               </Button>
-              <Button
-                icon={<RefreshCw />}
-                onClick={() => qc.invalidateQueries({ queryKey: [findAPITokensKey] })}
-              >
+              <Button icon={<RefreshCw />} onClick={refresh}>
                 {t("token_refresh")}
               </Button>
             </div>
@@ -184,15 +242,25 @@ export default function DeveloperView() {
                 </div>
               </div>
             ) : null}
-            {/* 上游 glass 表格卡片 + TableQuery（XTable 移动端安全） */}
-            <div className="w-full overflow-hidden rounded-[20px]" style={GLASS_CARD_STYLE}>
-              <TableQuery
-                queryKey={findAPITokensKey}
-                fetchFn={fetchTokens}
-                columns={columns}
-                defaultFilters={{ page: 1, size: 50 }}
-              />
-            </div>
+            {isMobile ? (
+              mobileList
+            ) : (
+              <div
+                className="w-full overflow-hidden rounded-[20px]"
+                style={GLASS_CARD_STYLE}
+              >
+                <TableQuery
+                  queryKey={findAPITokensKey}
+                  fetchFn={async () => {
+                    const res = await FindAPITokens();
+                    const its = res.data?.data?.items ?? [];
+                    return { data: { items: its, total: its.length } };
+                  }}
+                  columns={columns}
+                  defaultFilters={{ page: 1, size: 50 }}
+                />
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

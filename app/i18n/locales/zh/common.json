@@ -434,5 +434,6 @@
   "token_created_at": "创建时间",
   "token_action": "操作",
   "token_empty": "暂无令牌",
-  "token_create_failed": "创建令牌失败"
+  "token_create_failed": "创建令牌失败",
+  "token_delete": "删除"
 }

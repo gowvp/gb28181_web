@@ -18,5 +18,10 @@ export async function CreateAPIToken(name: string) {
 
 /** 作废令牌（保留行以留存统计） */
 export async function RevokeAPIToken(id: number) {
+  return await POST<unknown>(`/api_tokens/${id}/revoke`);
+}
+
+/** 永久删除令牌行（仅已作废令牌） */
+export async function DeleteAPIToken(id: number) {
   return await DELETE<unknown>(`/api_tokens/${id}`);
 }
