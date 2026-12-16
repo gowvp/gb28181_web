@@ -12,6 +12,13 @@ import { Input } from "~/components/ui/input";
 import { TableQuery } from "~/components/xui/table-query";
 import { XButtonDelete } from "~/components/xui/button";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "~/components/ui/popover";
+import { PopoverClose } from "@radix-ui/react-popover";
+import { CircleAlert } from "lucide-react";
+import {
   FindAPITokens,
   CreateAPIToken,
   RevokeAPIToken,
@@ -86,19 +93,56 @@ export default function DeveloperView() {
     toast.success(t("api_docs_copied"));
   };
 
-  // 操作列（上游体系）：已作废→XButtonDelete（Popover 二次确认）；有效→ghost destructive 作废
+  // 作废二次确认（上游 XButtonDelete 同款 Popover 结构）
+  const revokeConfirm = (id: number) => (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:text-destructive"
+        >
+          {t("token_revoke")}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-36">
+        <div className="grid gap-4">
+          <div className="space-y-2">
+            <p className="flex items-center text-sm text-muted-foreground">
+              <CircleAlert
+                className="inline-block pr-2"
+                fill="orange"
+                color="white"
+                size={28}
+              />
+              {t("token_revoke_confirm")}
+            </p>
+          </div>
+          <div className="grid gap-2">
+            <div className="grid grid-cols-2 items-center gap-4">
+              <PopoverClose>
+                <Button size="sm" variant="outline" className="w-full">
+                  {t("token_cancel")}
+                </Button>
+              </PopoverClose>
+              <PopoverClose>
+                <Button size="sm" onClick={() => onRevoke(id)}>
+                  {t("token_confirm")}
+                </Button>
+              </PopoverClose>
+            </div>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+
+  // 操作列（上游体系）：已作废→XButtonDelete（Popover 二次确认）；有效→作废（Popover 二次确认）
   const actionCell = (record: APITokenItem) =>
     record.revoked ? (
       <XButtonDelete onConfirm={() => onDelete(record.id)} />
     ) : (
-      <Button
-        variant="ghost"
-        size="sm"
-        className="text-destructive hover:text-destructive"
-        onClick={() => onRevoke(record.id)}
-      >
-        {t("token_revoke")}
-      </Button>
+      revokeConfirm(record.id)
     );
 
   const columns: TableProps<APITokenItem>["columns"] = [
