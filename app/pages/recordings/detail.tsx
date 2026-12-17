@@ -760,8 +760,8 @@ async function fetchAllRecordings(cid: string, startMs: number, endMs: number) {
   for (let page = 1; page <= 500; page += 1) {
     const response = await FindRecordings({
       cid,
-      start_ms: startMs,
-      end_ms: endMs,
+      start_at: startMs,
+      end_at: endMs,
       page,
       size: PAGE_SIZE,
     });
@@ -860,8 +860,8 @@ async function fetchAllEvents(cid: string, startMs: number, endMs: number) {
   for (let page = 1; page <= 200; page += 1) {
     const response = await FindEvents({
       cid,
-      start_ms: startMs,
-      end_ms: endMs,
+      start_at: startMs,
+      end_at: endMs,
       page,
       size: EVENT_PAGE_SIZE,
     });

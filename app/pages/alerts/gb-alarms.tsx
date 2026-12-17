@@ -120,8 +120,8 @@ export default function GbAlarmsView() {
         device_id: deviceFilter || undefined,
         alarm_method: methodFilter || undefined,
         alarm_priority: priorityFilter || undefined,
-        start_ms: timeRange[0]?.startOf("day").valueOf(),
-        end_ms: timeRange[1]?.endOf("day").valueOf(),
+        start_at: timeRange[0]?.startOf("day").valueOf(),
+        end_at: timeRange[1]?.endOf("day").valueOf(),
       }),
   });
 

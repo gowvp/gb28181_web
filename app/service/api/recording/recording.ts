@@ -54,7 +54,7 @@ export function GetHlsPlaylistUrl(
   endMs: number,
   token?: string,
 ): string {
-  const baseUrl = `/recordings/channels/${cid}/index.m3u8?start_ms=${startMs}&end_ms=${endMs}`;
+  const baseUrl = `/recordings/channels/${cid}/index.m3u8?start_at=${startMs}&end_at=${endMs}`;
   const authToken = normalizeAuthToken(token);
   return authToken
     ? `${baseUrl}&token=${encodeURIComponent(authToken)}`

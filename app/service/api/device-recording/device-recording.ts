@@ -24,8 +24,8 @@ export async function QueryDeviceRecords(
   params: QueryDeviceRecordsParams,
 ) {
   return await POST<DeviceRecords>(`/channels/${channelId}/records`, {
-    start: params.start,
-    end: params.end,
+    start_at: params.start_at,
+    end_at: params.end_at,
     type: params.type ?? "time",
   }, undefined, 30000); // 后端 15s 超时，留 30s 余量避免前端先超时
 }
