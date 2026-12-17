@@ -139,11 +139,11 @@ export default function GeneralSettings() {
           onChange={(checked) => mutate(checked)}
         />
       </div>
-      <div className="flex items-center justify-between py-3">
-        <div>
+      <div className="flex items-center justify-between gap-4 py-3">
+        <div className="min-w-0">
           <div className="text-sm font-medium text-gray-900">默认播放码流</div>
           <div className="text-xs text-gray-500 mt-0.5">
-            点击通道播放时默认使用主码流还是子码流（后续监控墙同样生效）
+            播放时默认使用的码流，监控墙同样生效
           </div>
         </div>
         <CapsuleRadio<StreamNumber>

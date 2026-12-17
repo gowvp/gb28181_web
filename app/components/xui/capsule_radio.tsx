@@ -30,7 +30,7 @@ export function CapsuleRadio<T extends string | number | boolean = string | numb
 }: CapsuleRadioProps<T>) {
   return (
     <div
-      className={`inline-flex p-0.5 rounded-full bg-slate-200/60 backdrop-blur-md border border-slate-200/80 shadow-inner select-none ${
+      className={`inline-flex items-center shrink-0 whitespace-nowrap p-0.5 rounded-full bg-slate-200/60 backdrop-blur-md border border-slate-200/80 shadow-inner select-none ${
         disabled ? "opacity-60 pointer-events-none" : ""
       } ${className}`}
     >
@@ -46,7 +46,7 @@ export function CapsuleRadio<T extends string | number | boolean = string | numb
                 onChange(option.value);
               }
             }}
-            className={`h-6.5 px-3.5 rounded-full text-[11px] font-semibold transition-all duration-200 cursor-pointer active:scale-[0.96] select-none ${
+            className={`h-6.5 px-3 rounded-full text-[10px] leading-none font-semibold whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer active:scale-[0.96] select-none ${
               option.fontMono ? "font-mono" : ""
             } ${
               isActive
