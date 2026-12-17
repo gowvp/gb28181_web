@@ -8,6 +8,7 @@ import {
 import { ErrorHandle } from "~/service/config/error";
 import { clearIgnoredNotifications } from "~/service/ws";
 import { toastSuccess } from "~/components/xui/toast";
+import { CapsuleRadio } from "~/components/xui/capsule_radio";
 
 export const COVER_BLUR_KEY = "cover_blur";
 export const COVER_BLUR_STORAGE_KEY = "gowvp_cover_blur";
@@ -17,6 +18,23 @@ export const DEMO_MODE_STORAGE_KEY = "gowvp_demo_mode";
 
 export const LOGIN_PAGE_KEY = "login_page";
 export const LOGIN_PAGE_STORAGE_KEY = "gowvp_login_page";
+
+// 默认播放码流：0=主码流，1=子码流。跨设备持久化在 metadata，本机缓存 localStorage。
+// 播放抽屉打开任意通道时使用该默认值；后续监控墙也复用 getDefaultStream()。
+export const DEFAULT_STREAM_KEY = "default_stream";
+export const DEFAULT_STREAM_STORAGE_KEY = "gowvp_default_stream";
+
+export type StreamNumber = 0 | 1;
+
+/** 从 localStorage 读取默认码流设置，缺省为子码流(1)，与历史行为一致 */
+export function getDefaultStream(): StreamNumber {
+  try {
+    const raw = localStorage.getItem(DEFAULT_STREAM_STORAGE_KEY);
+    return raw === "0" ? 0 : 1;
+  } catch {
+    return 1;
+  }
+}
 
 export const DEFAULT_LOGIN_TITLE = "欢迎回来";
 export const DEFAULT_LOGIN_SUBTITLE = "开箱即用的监控平台";
@@ -71,7 +89,27 @@ export default function GeneralSettings() {
     retry: false,
   });
 
+  const { data: streamData } = useQuery({
+    queryKey: [getMetadataKey, DEFAULT_STREAM_KEY],
+    queryFn: () => GetMetadata(DEFAULT_STREAM_KEY),
+    retry: false,
+  });
+
   const blurEnabled = data?.data?.ext === "true";
+  const streamDefault: StreamNumber = streamData?.data?.ext === "0" ? 0 : 1;
+
+  const { mutate: saveStream, isPending: streamPending } = useMutation({
+    mutationFn: (value: StreamNumber) =>
+      SaveMetadata(DEFAULT_STREAM_KEY, String(value)),
+    onSuccess: (_, value) => {
+      localStorage.setItem(DEFAULT_STREAM_STORAGE_KEY, String(value));
+      queryClient.invalidateQueries({
+        queryKey: [getMetadataKey, DEFAULT_STREAM_KEY],
+      });
+      toastSuccess("默认码流已保存");
+    },
+    onError: ErrorHandle,
+  });
 
   const { mutate, isPending } = useMutation({
     mutationFn: (enabled: boolean) =>
@@ -99,6 +137,23 @@ export default function GeneralSettings() {
           checked={blurEnabled}
           loading={isPending}
           onChange={(checked) => mutate(checked)}
+        />
+      </div>
+      <div className="flex items-center justify-between py-3">
+        <div>
+          <div className="text-sm font-medium text-gray-900">默认播放码流</div>
+          <div className="text-xs text-gray-500 mt-0.5">
+            点击通道播放时默认使用主码流还是子码流（后续监控墙同样生效）
+          </div>
+        </div>
+        <CapsuleRadio<StreamNumber>
+          value={streamDefault}
+          onChange={(v) => saveStream(v)}
+          disabled={streamPending}
+          options={[
+            { label: "主码流", value: 0 },
+            { label: "子码流", value: 1 },
+          ]}
         />
       </div>
       <div className="flex items-center justify-between py-3">

@@ -106,7 +106,15 @@ export const API_CATEGORIES: ApiCategory[] = [
     key: "play",
     name: { zh: "实时播放", en: "Live Play" },
     endpoints: [
-      { method: "POST", path: "/channels/<ID>/play", desc: { zh: "播放（返回各协议地址）", en: "Play (returns addresses per protocol)" } },
+      {
+        method: "POST",
+        path: "/channels/<ID>/play",
+        desc: { zh: "播放（返回各协议地址）", en: "Play (returns addresses per protocol)" },
+        params: {
+          zh: "query（可选）streamnumber: 0=主码流 1=子码流，省略沿用上次选择",
+          en: "query (optional) streamnumber: 0=main stream 1=sub stream; omit to keep previous choice",
+        },
+      },
       { method: "POST", path: "/channels/<ID>/stop", desc: { zh: "停止播放（幂等）", en: "Stop play (idempotent)" } },
     ],
   },

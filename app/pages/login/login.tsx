@@ -6,6 +6,8 @@ import { useNavigate } from "react-router";
 import {
   COVER_BLUR_KEY,
   COVER_BLUR_STORAGE_KEY,
+  DEFAULT_STREAM_KEY,
+  DEFAULT_STREAM_STORAGE_KEY,
   getLoginPageConfig,
   LOGIN_PAGE_KEY,
   LOGIN_PAGE_STORAGE_KEY,
@@ -225,6 +227,17 @@ export function LoginFormView({
       localStorage.setItem(COVER_BLUR_STORAGE_KEY, meta.data?.ext ?? "false");
     } catch {
       // cover_blur metadata not found, skip sync
+    }
+
+    // 同步默认播放码流（缺省子码流 1）
+    try {
+      const streamMeta = await GetMetadata(DEFAULT_STREAM_KEY);
+      localStorage.setItem(
+        DEFAULT_STREAM_STORAGE_KEY,
+        streamMeta.data?.ext === "0" ? "0" : "1",
+      );
+    } catch {
+      // default_stream metadata not found, keep local cache
     }
 
     // 同步引导完成标记：服务端有记录则跳过引导，否则清除本地旧标记以重新触发

@@ -16,6 +16,7 @@ import DeviceDetailView, {
   type DeviceDetailViewRef,
 } from "~/pages/channels/device";
 import { getMediaInfoKey, Play, StopPlay } from "~/service/api/channel/channel";
+import { getDefaultStream, type StreamNumber } from "~/components/settings/general_settings";
 import { ErrorHandle } from "~/service/config/error";
 
 export interface PlayDrawerRef {
@@ -58,7 +59,8 @@ export default function PlayDrawer({
   const [currentChannelType, setCurrentChannelType] = useState<string>("");
   const [currentChannelPtztype, setCurrentChannelPtztype] = useState<number>(0);
   const [selectedProtocol, setSelectedProtocol] = useState("WebRTC");
-  const [streamNumber, setStreamNumber] = useState<0 | 1>(1);
+  // 默认码流来自系统设置（设置 → 基础配置 → 默认播放码流），打开通道时取用
+  const [streamNumber, setStreamNumber] = useState<StreamNumber>(() => getDefaultStream());
 
   React.useEffect(() => {
     return () => {
@@ -149,7 +151,9 @@ export default function PlayDrawer({
       // RTSP 类型通道需要触发播放请求才能启动拉流代理，无论 is_online 状态
       // 其他类型仅在线时才触发播放
       if (item.type === "RTSP" || item.is_online !== false) {
-        const sn = isGB28181Channel(item.type) ? streamNumber : undefined;
+        // 每次打开通道都读取最新默认码流，避免沿用上次手动切换的值
+        const sn = isGB28181Channel(item.type) ? getDefaultStream() : undefined;
+        if (sn !== undefined) setStreamNumber(sn);
         playMutate({ id: item.id, sn });
       }
       setOpen(true);
@@ -200,10 +204,11 @@ export default function PlayDrawer({
     setCurrentChannelPtztype(channel.ptztype ?? 0);
 
     if (channel.type === "RTSP" || channel.is_online !== false) {
-      const sn = isGB28181Channel(channel.type) ? streamNumber : undefined;
+      const sn = isGB28181Channel(channel.type) ? getDefaultStream() : undefined;
+      if (sn !== undefined) setStreamNumber(sn);
       playMutate({ id: channel.id, sn });
     }
-  }, [playMutate, streamNumber]);
+  }, [playMutate]);
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
