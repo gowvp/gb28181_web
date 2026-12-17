@@ -53,15 +53,23 @@ export default function DeveloperView() {
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: [findAPITokensKey],
     queryFn: async () => {
       const res = await FindAPITokens();
+      if (res.data?.code && res.data.code !== 0) {
+        throw new Error(res.data.msg || "query failed");
+      }
       const items = res.data?.data?.items ?? [];
       return { data: { items, total: items.length } };
     },
   });
   const items: APITokenItem[] = data?.data?.items ?? [];
+  const listError = isError
+    ? (error as { response?: { data?: { msg?: string } } })?.response?.data?.msg ||
+      (error as Error)?.message ||
+      t("token_list_load_failed")
+    : "";
 
   const refresh = () => qc.invalidateQueries({ queryKey: [findAPITokensKey] });
 
@@ -83,14 +91,35 @@ export default function DeveloperView() {
     }
   };
 
+  const errMsg = (err: unknown) =>
+    (err as { response?: { data?: { msg?: string } } })?.response?.data?.msg ||
+    (err as Error)?.message ||
+    t("token_action_failed");
+
   const onRevoke = async (id: number) => {
-    await RevokeAPIToken(id);
-    refresh();
+    try {
+      const res = await RevokeAPIToken(id);
+      if (res.data?.code && res.data.code !== 0) {
+        throw new Error(res.data.msg || t("token_revoke_failed"));
+      }
+      toast.success(t("token_revoke_ok"));
+      refresh();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
   };
 
   const onDelete = async (id: number) => {
-    await DeleteAPIToken(id);
-    refresh();
+    try {
+      const res = await DeleteAPIToken(id);
+      if (res.data?.code && res.data.code !== 0) {
+        throw new Error(res.data.msg || t("token_delete_failed"));
+      }
+      toast.success(t("token_delete_ok"));
+      refresh();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
   };
 
   const copy = (text: string) => {
@@ -205,7 +234,14 @@ export default function DeveloperView() {
   ];
 
   // 移动端：卡片列表（不溢出、元素可控）；桌面端：TableQuery 表格
-  const mobileList = (
+  const mobileList = listError ? (
+    <div
+      role="alert"
+      className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800"
+    >
+      {listError}
+    </div>
+  ) : (
     <div className="space-y-2">
       {items.length === 0 && !isLoading ? (
         <div className="py-4 text-center text-[12.5px] text-slate-400">
@@ -444,6 +480,9 @@ export default function DeveloperView() {
                   queryKey={findAPITokensKey}
                   fetchFn={async () => {
                     const res = await FindAPITokens();
+                    if (res.data?.code && res.data.code !== 0) {
+                      throw new Error(res.data.msg || t("token_list_load_failed"));
+                    }
                     const its = res.data?.data?.items ?? [];
                     return { data: { items: its, total: its.length } };
                   }}

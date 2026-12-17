@@ -457,5 +457,11 @@
   "download_range_invalid": "结束时间必须晚于开始时间",
   "channel_search_placeholder": "搜索通道名称/编号",
   "channel_no_match": "无匹配通道",
-  "player_play_failed_hint": "播放失败：若该流为 H.265 编码，浏览器 WebRTC 无法播放（标准限制），请使用桌面端客户端（libmpv 原生解码）观看；H.264 流请重试或检查流媒体配置。"
+  "player_play_failed_hint": "播放失败：若该流为 H.265 编码，浏览器 WebRTC 无法播放（标准限制），请使用桌面端客户端（libmpv 原生解码）观看；H.264 流请重试或检查流媒体配置。",
+  "token_list_load_failed": "查询令牌列表失败",
+  "token_action_failed": "操作失败",
+  "token_revoke_failed": "作废令牌失败",
+  "token_revoke_ok": "令牌已作废",
+  "token_delete_failed": "删除令牌失败",
+  "token_delete_ok": "令牌已删除"
 }

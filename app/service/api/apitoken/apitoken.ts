@@ -16,12 +16,18 @@ export async function CreateAPIToken(name: string, scopes: string[]) {
   return await POST<CreateAPITokenResponse>("/api_tokens", { name, scopes });
 }
 
+export type APITokenMutationResponse = {
+  code: number;
+  msg: string;
+  data?: { id?: number | string };
+};
+
 /** 作废令牌（保留行以留存统计） */
 export async function RevokeAPIToken(id: number) {
-  return await POST<unknown>(`/api_tokens/${id}/revoke`);
+  return await POST<APITokenMutationResponse>(`/api_tokens/${id}/revoke`);
 }
 
 /** 永久删除令牌行（仅已作废令牌） */
 export async function DeleteAPIToken(id: number) {
-  return await DELETE<unknown>(`/api_tokens/${id}`);
+  return await DELETE<APITokenMutationResponse>(`/api_tokens/${id}`);
 }

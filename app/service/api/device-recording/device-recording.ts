@@ -85,6 +85,8 @@ export async function ListDeviceDownloadFiles(channelId: string) {
 export type DownloadFileItem = {
   name: string;
   stream: string;
+  /** 短时、限定本文件的下载直链令牌（由列表接口签发，不暴露登录 JWT） */
+  download_token?: string;
   date: string;
   size: number;
   mod_time: number;

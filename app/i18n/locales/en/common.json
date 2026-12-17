@@ -458,5 +458,11 @@
   "download_range_invalid": "End must be after start",
   "channel_search_placeholder": "Search channel name or id",
   "channel_no_match": "No matching channels",
-  "player_play_failed_hint": "Playback failed: if the stream is H.265, browser WebRTC cannot play it (standard limitation) - please use the desktop client (libmpv native decoding); for H.264 retry or check media server config."
+  "player_play_failed_hint": "Playback failed: if the stream is H.265, browser WebRTC cannot play it (standard limitation) - please use the desktop client (libmpv native decoding); for H.264 retry or check media server config.",
+  "token_list_load_failed": "Failed to load token list",
+  "token_action_failed": "Operation failed",
+  "token_revoke_failed": "Failed to revoke token",
+  "token_revoke_ok": "Token revoked",
+  "token_delete_failed": "Failed to delete token",
+  "token_delete_ok": "Token deleted"
 }
