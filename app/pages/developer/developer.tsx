@@ -77,7 +77,11 @@ export default function DeveloperView() {
     if (!name.trim()) return;
     try {
       const res = await CreateAPIToken(name.trim(), scopes);
+      if (res.data?.code && res.data.code !== 0) {
+        throw new Error(res.data.msg || t("token_create_failed"));
+      }
       const tok = res.data?.data?.token;
+      // 仅在后端确认创建成功（返回明文）后才展示新令牌
       if (tok) {
         setCreatedToken(tok);
         setName("");
@@ -87,7 +91,11 @@ export default function DeveloperView() {
         toast.error(t("token_create_failed"));
       }
     } catch (err) {
-      toast.error(String((err as Error)?.message ?? err));
+      toast.error(
+        (err as { response?: { data?: { msg?: string } } })?.response?.data?.msg ||
+          (err as Error)?.message ||
+          t("token_create_failed"),
+      );
     }
   };
 
