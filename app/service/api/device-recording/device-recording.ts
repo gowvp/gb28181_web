@@ -27,7 +27,7 @@ export async function QueryDeviceRecords(
     start: params.start,
     end: params.end,
     type: params.type ?? "time",
-  }, undefined, 30000); // 后端 15s 超时，留 30s 余量避免前端先超时
+  }, undefined, 60000); // 后端：排队最多 15s + 查询 15s = 30s，留余量防前端先超时
 }
 
 /**

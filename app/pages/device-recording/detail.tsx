@@ -131,11 +131,21 @@ export default function DeviceRecordingDetailView() {
     const d = searchParams.get("date");
     return d ? new Date(`${d}T00:00:00`) : new Date();
   });
+  // 前端串行队列：日历拉取与查询录像共用，避免两条 RecordInfo 并发打同一 NVR
+  // 互相挤掉唯一响应（设备串行单应答 → 后到的超时/排队超时）
+  const opChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueueOp = useCallback(<T,>(fn: () => Promise<T>): Promise<T> => {
+    const next = opChainRef.current.then(fn, fn);
+    opChainRef.current = next.catch(() => {});
+    return next;
+  }, []);
+
   // 按月拉取录像日历（DatePicker 蓝点）
   const calMonth = dayjs(selectedDate).format("YYYY-MM");
   useEffect(() => {
+    if (!channelId) return;
     let cancelled = false;
-    FindRecordCalendar(channelId, calMonth)
+    enqueueOp(() => FindRecordCalendar(channelId, calMonth))
       .then((res) => {
         if (cancelled) return;
         const m = new Map<string, number>();
@@ -146,7 +156,7 @@ export default function DeviceRecordingDetailView() {
     return () => {
       cancelled = true;
     };
-  }, [channelId, calMonth]);
+  }, [channelId, calMonth, enqueueOp]);
   const [recordType, setRecordType] = useState<DeviceRecordType>("time");
 
   const [queryState, setQueryState] = useState<QueryState>("idle");
@@ -281,22 +291,26 @@ export default function DeviceRecordingDetailView() {
     setRecords(null);
     const { start, end } = dayRangeSeconds(selectedDate);
     try {
-      const res = await QueryDeviceRecords(channelId, {
-        start,
-        end,
-        type: recordType,
-      });
+      // 经前端串行队列：等日历拉取结束再发查询，防并发挤掉设备唯一响应
+      const res = await enqueueOp(() =>
+        QueryDeviceRecords(channelId, {
+          start,
+          end,
+          type: recordType,
+        }),
+      );
       const day = (res as any)?.data?.list?.[0] ?? null;
       setRecords(day);
       setQueryState(day && day.items?.length ? "success" : "empty");
     } catch (err: any) {
-      const msg = String(err?.response?.data?.msg || err?.message || "");
-      // 后端 15s 超时 → 设备不支持 RecordInfo（GB28181 选配功能）
-      if (/timeout|超时/i.test(msg)) {
+      const msg = extractErrMsg(err, t("query_failed"));
+      // 只有设备明确不支持（如"仅 GB28181 通道支持设备录像查询"）才走不支持提示；
+      // 超时（含排队超时/设备无响应）按错误展示后端真实原因，不再误标"不支持"
+      if (/不支持|仅 GB28181/i.test(msg)) {
         setQueryState("unsupported");
       } else {
         setQueryState("error");
-        setQueryError(msg || t("query_failed"));
+        setQueryError(msg);
       }
     }
   };
