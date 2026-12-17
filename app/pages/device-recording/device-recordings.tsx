@@ -78,11 +78,6 @@ export default function DeviceRecordingsView() {
           />
         ) : (
           <div className="space-y-3">
-            {/* 说明条：解释与本地录像的区别 + 设备能力差异 */}
-            <div className="rounded-2xl border border-amber-200/70 bg-amber-50/80 px-4 py-3 text-[13px] leading-relaxed text-amber-900">
-              {t("device_recordings_notice")}
-            </div>
-
             {devices.map((device) => (
               <DeviceRecordCard key={device.id} device={device} />
             ))}
