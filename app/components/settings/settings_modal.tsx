@@ -1,8 +1,9 @@
-import { Info, KeyRound, Radio, Settings, SlidersHorizontal } from "lucide-react";
+import { BellRing, Info, KeyRound, Radio, Settings, SlidersHorizontal } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { NetworkModalShell } from "~/components/network/network_modal_shell";
 import AboutSettings from "./about_settings";
 import AccountSettings from "./account_settings";
+import AlarmSettings from "./alarm_settings";
 import GeneralSettings from "./general_settings";
 import StreamSettings from "./stream_settings";
 
@@ -10,6 +11,7 @@ import StreamSettings from "./stream_settings";
 const menuItems = [
   { key: "account" as const, label: "账户设置", icon: KeyRound },
   { key: "stream" as const, label: "收流配置", icon: Radio },
+  { key: "alarm" as const, label: "报警通知", icon: BellRing },
   { key: "general" as const, label: "基础配置", icon: SlidersHorizontal },
   { key: "about" as const, label: "关于OWL", icon: Info },
 ];
@@ -77,6 +79,7 @@ export default function SettingsModal({
         <div className="flex-1 p-5.5 overflow-y-auto">
           {activeKey === "account" && <AccountSettings onClose={onClose} />}
           {activeKey === "stream" && <StreamSettings />}
+          {activeKey === "alarm" && <AlarmSettings />}
           {activeKey === "general" && <GeneralSettings />}
           {activeKey === "about" && <AboutSettings />}
         </div>

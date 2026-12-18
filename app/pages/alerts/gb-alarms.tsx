@@ -18,61 +18,17 @@ import { cn } from "~/lib/utils";
 import { FindDevices, findDevicesKey } from "~/service/api/device/device";
 import { FindGBAlarms, findGBAlarmsKey } from "~/service/api/gbalarm/gbalarm";
 import type { GBAlarm } from "~/service/api/gbalarm/state";
+import { useSettings } from "~/components/settings/settings_context";
+import { BellRing } from "lucide-react";
+import {
+  METHOD_KEYS,
+  PRIORITY_KEYS,
+  PRIORITY_CLASSES,
+  TYPE_KEYS,
+} from "./alarm-constants";
 
 const { RangePicker } = DatePicker;
 const PAGE_SIZE = 20;
-
-// 报警方式（GB/T 28181-2022 A.2.5.3：1电话 2设备 3短信 4GPS 5视频 6设备故障 7其他）
-const METHOD_KEYS: Record<string, string> = {
-  "1": "alarm_method_phone",
-  "2": "alarm_method_device",
-  "3": "alarm_method_sms",
-  "4": "alarm_method_gps",
-  "5": "alarm_method_video",
-  "6": "alarm_method_fault",
-  "7": "alarm_method_other",
-};
-
-// 报警级别（1-一级警情 ~ 4-四级警情，1 最高）
-const PRIORITY_KEYS: Record<string, string> = {
-  "1": "alarm_level_1",
-  "2": "alarm_level_2",
-  "3": "alarm_level_3",
-  "4": "alarm_level_4",
-};
-const PRIORITY_CLASSES: Record<string, string> = {
-  "1": "bg-red-500/90 text-white",
-  "2": "bg-orange-500/90 text-white",
-  "3": "bg-yellow-500/90 text-black",
-  "4": "bg-blue-500/90 text-white",
-};
-
-// 报警类型（取值随报警方式变化，标准 A.2.5.3）——key 为「方式_类型」
-const TYPE_KEYS: Record<string, string> = {
-  // 报警方式 2（设备报警）
-  "2_1": "alarm_type_video_loss",
-  "2_2": "alarm_type_tamper",
-  "2_3": "alarm_type_disk_full",
-  "2_4": "alarm_type_high_temp",
-  "2_5": "alarm_type_low_temp",
-  // 报警方式 5（视频报警）
-  "5_1": "alarm_type_manual",
-  "5_2": "alarm_type_motion",
-  "5_3": "alarm_type_left_object",
-  "5_4": "alarm_type_object_removal",
-  "5_5": "alarm_type_line_crossing",
-  "5_6": "alarm_type_intrusion",
-  "5_7": "alarm_type_wrong_way",
-  "5_8": "alarm_type_queue",
-  "5_9": "alarm_type_flow",
-  "5_10": "alarm_type_density",
-  "5_11": "alarm_type_video_anomaly",
-  "5_12": "alarm_type_fast_move",
-  "5_13": "alarm_type_occlusion",
-  // 报警方式 6（设备故障）
-  "6_1": "alarm_type_disk_fault",
-  "6_2": "alarm_type_fan_fault",
-};
 
 const SELECT_TRIGGER_CLASS =
   "h-8 min-w-[140px] w-auto rounded-full text-[13px] bg-white/55 backdrop-blur-[20px] backdrop-saturate-150 border-white/60 shadow-[0_1px_4px_rgba(0,0,0,0.08),inset_0_0.5px_0_rgba(255,255,255,0.7)] hover:bg-white/75";
@@ -83,6 +39,7 @@ const SELECT_TRIGGER_CLASS =
  */
 export default function GbAlarmsView() {
   const { t } = useTranslation("common");
+  const { openSettings } = useSettings();
   const [page, setPage] = useState(1);
   const [deviceFilter, setDeviceFilter] = useState("");
   const [methodFilter, setMethodFilter] = useState("");
@@ -168,6 +125,16 @@ export default function GbAlarmsView() {
         const key = TYPE_KEYS[record.alarm_method + "_" + record.alarm_type];
         return key ? t(key) : record.alarm_type;
       },
+    },
+    {
+      title: t("alarm_type_param"),
+      key: "alarm_type_param",
+      render: (_, record) => record.alarm_type_param || "-",
+    },
+    {
+      title: t("alarm_description"),
+      key: "alarm_description",
+      render: (_, record) => record.alarm_description || "-",
     },
     {
       title: t("alarm_location"),
@@ -262,6 +229,11 @@ export default function GbAlarmsView() {
         <GlassButton onClick={() => refetch()}>
           <RefreshCcw className={cn("w-3.5 h-3.5", isFetching && "animate-spin")} />
           {t("refresh")}
+        </GlassButton>
+
+        <GlassButton onClick={() => openSettings("alarm")}>
+          <BellRing className="w-3.5 h-3.5" />
+          {t("alarm_notify_settings")}
         </GlassButton>
       </div>
 
