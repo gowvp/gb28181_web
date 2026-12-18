@@ -85,15 +85,38 @@ function handleMessage(event: MessageEvent) {
   }
 }
 
+// 前端 toast 节流窗口（毫秒）：同一 type+设备+消息在窗口内只弹一次，
+// 复发的条数在下一次弹出时合并显示（后端已有合并窗口，这里兜底 WS 重连/多端补发）。
+const TOAST_DEDUPE_MS = 5000;
+const toastDedupe = new Map<string, { last: number; suppressed: number }>();
+
 function showIPCNotification(type: string, msg: string, deviceId: string, name: string) {
   if (isIgnored(type, msg, deviceId)) return;
 
+  const key = type + ":" + deviceId + ":" + msg;
+  const now = Date.now();
+  const state = toastDedupe.get(key);
+  let suppressed = 0;
+  if (state && now - state.last < TOAST_DEDUPE_MS) {
+    state.suppressed += 1;
+    // 清理过期状态（超过 1000 条时）
+    if (toastDedupe.size > 1000) {
+      for (const [k, v] of toastDedupe) {
+        if (now - v.last > TOAST_DEDUPE_MS * 4) toastDedupe.delete(k);
+      }
+    }
+    return;
+  }
+  if (state) suppressed = state.suppressed;
+  toastDedupe.set(key, { last: now, suppressed: 0 });
+
+  const finalMsg = suppressed > 0 ? msg + "（" + suppressed + " 条同类已合并）" : msg;
   const desc = [name, deviceId].filter(Boolean).join(" | ");
   const icon = type === "ipc_warn"
     ? createElement(CircleAlert, { color: "#f97316", size: 20 })
     : createElement(CircleCheckBig, { color: "#22c55e", size: 20 });
 
-  toast(msg, {
+  toast(finalMsg, {
     position: "top-right",
     duration: 3000,
     icon,
