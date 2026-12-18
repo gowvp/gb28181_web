@@ -148,6 +148,8 @@ export const API_CATEGORIES: ApiCategory[] = [
           go: "body, _ := json.Marshal(map[string]any{'start': 1797000000, 'end': 1797086400, 'type': 'time'})",
         },
       },
+      { method: "GET", path: "/channels/<ID>/records/progress", desc: { zh: "录像目录查询进度（sn 来自查询响应）", en: "Record query progress (sn from the query response)" }, params: { zh: "query: sn（必填）；仅返回属于该通道的进度，查询结束 10 分钟后过期", en: "query: sn (required); only progress owned by this channel, expires 10 min after the query ends" } },
+      { method: "GET", path: "/channels/<ID>/record-calendar", desc: { zh: "某月有录像的日期（日历蓝点）", en: "Days with recordings in a month (calendar dots)" }, params: { zh: "query: month=YYYY-MM", en: "query: month=YYYY-MM" } },
       {
         method: "POST", path: "/channels/<ID>/playback", desc: { zh: "录像回放（Playback INVITE）", en: "Record playback (Playback INVITE)" },
         params: { zh: "body: start_time/end_time Unix 秒", en: "body: start_time/end_time unix seconds" },

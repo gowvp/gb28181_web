@@ -444,6 +444,7 @@
   "api_docs_qs_step2": "Carry credentials: Authorization: Bearer <TOKEN> header (integration tokens require the header; query parameter not supported)",
   "api_docs_qs_step3": "Error semantics: missing / invalid / revoked token all return 401; integration tokens are restricted by operation-class scopes (read/write/delete/action), 403 on insufficient scope.",
   "api_docs_qs_note": "Conventions: <HOST>=platform address, <TOKEN>=step-1 token, <ID>/<NAME>/<PATH>=resource identifiers; python examples predefine URL / H / cid; go snippets go inside main with net/http and encoding/json imported.",
+  "api_docs_qs_upgrade": "Upgrading clients: existing integration tokens keep working (plaintext rows are migrated to digests and cleared on startup), but they must be sent via the Authorization: Bearer <TOKEN> header — the ?token= query parameter is no longer accepted. If startup logs report an API token migration failure, fix the database and restart, or create new tokens on the Developer Options page for legacy scripts.",
   "token_scopes_title": "Scopes",
   "token_class_read": "read",
   "token_class_write": "write",

@@ -122,6 +122,9 @@ export default function ApiDocsView() {
           <div className="mt-2 text-[11.5px] leading-5 text-slate-400">
             {t("api_docs_qs_note")}
           </div>
+          <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] leading-5 text-amber-800">
+            {t("api_docs_qs_upgrade")}
+          </div>
         </div>
         <div className="mb-4">
           <GlassSearch value={key} onChange={setKey} onSearch={setKey} onClear={() => setKey("")} />

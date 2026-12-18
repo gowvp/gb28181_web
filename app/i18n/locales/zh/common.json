@@ -443,6 +443,7 @@
   "api_docs_qs_step2": "携带凭证：请求头 Authorization: Bearer <TOKEN>（集成令牌强制请求头携带，不支持查询参数）",
   "api_docs_qs_step3": "错误语义：无令牌 / 令牌无效 / 令牌已作废 一律 401；集成令牌受操作类别（查/增改/删/控制）约束，越权 403",
   "api_docs_qs_note": "约定：<HOST>=平台地址，<TOKEN>=第 1 步所得，<ID>/<NAME>/<PATH>=资源标识；python 示例需预定义 URL / H / cid；go 片段置于 main 函数并导入 net/http、encoding/json。",
+  "api_docs_qs_upgrade": "从旧版本升级的客户端：集成令牌仍可用（库中明文会在启动时迁移为摘要并清空），但必须改为通过请求头 Authorization: Bearer <TOKEN> 携带——不再接受 ?token= 查询参数。升级后启动日志若提示「API Token 迁移失败」，请修复数据库后重启，或在开发者选项页为旧脚本重新创建令牌并替换调用方凭据。",
   "token_scopes_title": "权限类别",
   "token_class_read": "查",
   "token_class_write": "增改",
