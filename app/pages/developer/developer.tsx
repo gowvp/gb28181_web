@@ -55,14 +55,7 @@ export default function DeveloperView() {
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: [findAPITokensKey],
-    queryFn: async () => {
-      const res = await FindAPITokens();
-      if (res.data?.code && res.data.code !== 0) {
-        throw new Error(res.data.msg || "query failed");
-      }
-      const items = res.data?.data?.items ?? [];
-      return { data: { items, total: items.length } };
-    },
+    queryFn: FindAPITokens,
   });
   const items: APITokenItem[] = data?.data?.items ?? [];
   const listError = isError
@@ -77,10 +70,7 @@ export default function DeveloperView() {
     if (!name.trim()) return;
     try {
       const res = await CreateAPIToken(name.trim(), scopes);
-      if (res.data?.code && res.data.code !== 0) {
-        throw new Error(res.data.msg || t("token_create_failed"));
-      }
-      const tok = res.data?.data?.token;
+      const tok = res.data?.token;
       // 仅在后端确认创建成功（返回明文）后才展示新令牌
       if (tok) {
         setCreatedToken(tok);
@@ -106,10 +96,7 @@ export default function DeveloperView() {
 
   const onRevoke = async (id: number) => {
     try {
-      const res = await RevokeAPIToken(id);
-      if (res.data?.code && res.data.code !== 0) {
-        throw new Error(res.data.msg || t("token_revoke_failed"));
-      }
+      await RevokeAPIToken(id);
       toast.success(t("token_revoke_ok"));
       refresh();
     } catch (err) {
@@ -119,10 +106,7 @@ export default function DeveloperView() {
 
   const onDelete = async (id: number) => {
     try {
-      const res = await DeleteAPIToken(id);
-      if (res.data?.code && res.data.code !== 0) {
-        throw new Error(res.data.msg || t("token_delete_failed"));
-      }
+      await DeleteAPIToken(id);
       toast.success(t("token_delete_ok"));
       refresh();
     } catch (err) {
@@ -486,14 +470,7 @@ export default function DeveloperView() {
               >
                 <TableQuery
                   queryKey={findAPITokensKey}
-                  fetchFn={async () => {
-                    const res = await FindAPITokens();
-                    if (res.data?.code && res.data.code !== 0) {
-                      throw new Error(res.data.msg || t("token_list_load_failed"));
-                    }
-                    const its = res.data?.data?.items ?? [];
-                    return { data: { items: its, total: its.length } };
-                  }}
+                  fetchFn={FindAPITokens}
                   columns={columns}
                   defaultFilters={{ page: 1, size: 50 }}
                 />

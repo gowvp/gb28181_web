@@ -24,8 +24,8 @@ export async function QueryDeviceRecords(
   params: QueryDeviceRecordsParams,
 ) {
   return await POST<DeviceRecords>(`/channels/${channelId}/records`, {
-    start: params.start,
-    end: params.end,
+    start_at: params.start_at,
+    end_at: params.end_at,
     type: params.type ?? "time",
   }, undefined, 60000); // 后端：排队最多 15s + 查询 15s = 30s，留余量防前端先超时
 }

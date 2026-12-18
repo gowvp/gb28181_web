@@ -17,9 +17,7 @@ export async function CreateAPIToken(name: string, scopes: string[]) {
 }
 
 export type APITokenMutationResponse = {
-  code: number;
-  msg: string;
-  data?: { id?: number | string };
+  id: number;
 };
 
 /** 作废令牌（保留行以留存统计） */

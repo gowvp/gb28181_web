@@ -39,9 +39,9 @@ export type FindEventsParams = {
   /** 排序字段 */
   sort?: string;
   /** 开始时间 (毫秒时间戳) */
-  start_ms?: number;
+  start_at?: number;
   /** 结束时间 (毫秒时间戳) */
-  end_ms?: number;
+  end_at?: number;
   /** 设备 ID */
   did?: string;
   /** 通道 ID */
