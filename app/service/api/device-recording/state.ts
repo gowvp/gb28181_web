@@ -38,9 +38,9 @@ export type DeviceRecordType = "time" | "event";
 /** 设备录像目录查询参数 */
 export type QueryDeviceRecordsParams = {
   /** 起始时间，Unix 秒 */
-  start: number;
+  start_at: number;
   /** 结束时间，Unix 秒 */
-  end: number;
+  end_at: number;
   /** 录像类型，默认 time */
   type?: DeviceRecordType;
 };
@@ -48,9 +48,9 @@ export type QueryDeviceRecordsParams = {
 /** 设备录像回放参数 */
 export type DevicePlaybackParams = {
   /** 回放起始时间，Unix 秒 */
-  start_time: number;
+  start_at: number;
   /** 回放结束时间，Unix 秒 */
-  end_time: number;
+  end_at: number;
 };
 
 /** 设备录像回放响应（与实时播放同构，复用 PlayItem） */
@@ -70,9 +70,9 @@ export type DevicePlaybackResponse = {
 /** 设备录像下载参数 */
 export type DownloadDeviceRecordParams = {
   /** 录像起始时间，Unix 秒 */
-  start_time: number;
+  start_at: number;
   /** 录像结束时间，Unix 秒 */
-  end_time: number;
+  end_at: number;
 };
 
 /**

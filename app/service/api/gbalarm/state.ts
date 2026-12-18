@@ -43,9 +43,9 @@ export type FindGBAlarmsParams = {
   /** 报警级别 */
   alarm_priority?: string;
   /** 接收时间范围起 (毫秒时间戳) */
-  start_ms?: number;
+  start_at?: number;
   /** 接收时间范围止 (毫秒时间戳) */
-  end_ms?: number;
+  end_at?: number;
   sort?: string;
 };
 

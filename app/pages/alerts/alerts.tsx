@@ -114,10 +114,10 @@ function AiAlertsView() {
       params.label = selectedLabel;
     }
     if (timeRange[0]) {
-      params.start_ms = timeRange[0].startOf("day").valueOf();
+      params.start_at = timeRange[0].startOf("day").valueOf();
     }
     if (timeRange[1]) {
-      params.end_ms = timeRange[1].endOf("day").valueOf();
+      params.end_at = timeRange[1].endOf("day").valueOf();
     }
     return params;
   }, [selectedChannel, selectedLabel, timeRange]);

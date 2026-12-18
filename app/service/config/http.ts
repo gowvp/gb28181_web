@@ -3,7 +3,7 @@ import { toastErrorMore } from "~/components/xui/toast";
 import { codeMessage } from "./error";
 
 // 忽略错误处理的url
-const neglectUrl = ["/configs/info/web", "/stats"];
+const neglectUrl = ["/configs/info/web"];
 
 // 动态读取 BASEURL
 // export function getDynamicBaseURL() {
@@ -39,7 +39,7 @@ service.interceptors.response.use(
     }
 
     const resp = error.response;
-    const errTips = resp?.data.msg;
+    const errTips = resp?.data?.msg || resp?.data?.reason;
 
     let errorText = "";
 

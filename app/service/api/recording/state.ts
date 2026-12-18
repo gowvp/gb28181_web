@@ -73,9 +73,9 @@ export type FindRecordingsParams = {
   /** 通道 ID */
   cid?: string;
   /** 开始时间 (毫秒时间戳) */
-  start_ms?: number;
+  start_at?: number;
   /** 结束时间 (毫秒时间戳) */
-  end_ms?: number;
+  end_at?: number;
 };
 
 /**
@@ -93,9 +93,9 @@ export type TimelineParams = {
   /** 通道 ID */
   cid: string;
   /** 开始时间 (毫秒时间戳) */
-  start_ms: number;
+  start_at: number;
   /** 结束时间 (毫秒时间戳) */
-  end_ms: number;
+  end_at: number;
 };
 
 /**
@@ -146,8 +146,8 @@ export type DevicePlaybackTimelineResponse = {
 
 /** 查询 GB28181 设备录像时间轴的参数。 */
 export type DevicePlaybackTimelineParams = {
-  start_ms: number;
-  end_ms: number;
+  start_at: number;
+  end_at: number;
 };
 
 /** 回放播放器可使用的媒体地址。 */
@@ -163,8 +163,8 @@ export type PlaybackStreamAddress = {
 
 /** 启动 GB28181 设备录像回放的参数。 */
 export type StartDevicePlaybackParams = {
-  start_ms: number;
-  end_ms: number;
+  start_at: number;
+  end_at: number;
   wait: number;
 };
 

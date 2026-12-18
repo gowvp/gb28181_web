@@ -51,11 +51,7 @@ export default function DeveloperView() {
 
   const { data, isLoading } = useQuery({
     queryKey: [findAPITokensKey],
-    queryFn: async () => {
-      const res = await FindAPITokens();
-      const items = res.data?.data?.items ?? [];
-      return { data: { items, total: items.length } };
-    },
+    queryFn: FindAPITokens,
   });
   const items: APITokenItem[] = data?.data?.items ?? [];
 
@@ -65,7 +61,7 @@ export default function DeveloperView() {
     if (!name.trim()) return;
     try {
       const res = await CreateAPIToken(name.trim());
-      const tok = res.data?.data?.token;
+      const tok = res.data?.token;
       if (tok) {
         setCreatedToken(tok);
         setName("");
@@ -314,11 +310,7 @@ export default function DeveloperView() {
               >
                 <TableQuery
                   queryKey={findAPITokensKey}
-                  fetchFn={async () => {
-                    const res = await FindAPITokens();
-                    const its = res.data?.data?.items ?? [];
-                    return { data: { items: its, total: its.length } };
-                  }}
+                  fetchFn={FindAPITokens}
                   columns={columns}
                   defaultFilters={{ page: 1, size: 50 }}
                 />

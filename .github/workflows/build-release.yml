@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "v*.*.*"
 
 permissions:
   contents: write
@@ -34,7 +36,20 @@ jobs:
           mv dist www
           zip -r www.zip www
 
+      - name: Publish versioned Web package
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          files: www.zip
+          fail_on_unmatched_files: true
+          body: |
+            与 Owl ${{ github.ref_name }} 配套使用。下载 www.zip 并解压替换 www 目录。
+            提交 ${{ github.sha }}
+
       - name: Delete existing latest release
+        if: github.ref_type == 'branch'
         uses: dev-drprasad/delete-tag-and-release@v1.1
         with:
           tag_name: latest
@@ -43,6 +58,7 @@ jobs:
         continue-on-error: true
 
       - name: Create latest release
+        if: github.ref_type == 'branch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest

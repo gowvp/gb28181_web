@@ -217,7 +217,7 @@ export default function DeviceRecordingDetailView() {
     setRecords(null);
     const { start, end } = dayRangeSeconds(selectedDate);
     try {
-      const res = await QueryDeviceRecords(channelId, { start, end, type: recordType });
+      const res = await QueryDeviceRecords(channelId, { start_at: start, end_at: end, type: recordType });
       const day = (res as any)?.data?.list?.[0] ?? null;
       setRecords(day);
       setQueryState(day && day.items?.length ? "success" : "empty");
@@ -240,8 +240,8 @@ export default function DeviceRecordingDetailView() {
     setPlayError("");
     try {
       const res = await StartDevicePlayback(channelId, {
-        start_time: seg.start,
-        end_time: seg.end,
+        start_at: seg.start,
+        end_at: seg.end,
       });
       const item = (res as any)?.data?.items?.[0];
       const link = item?.webrtc ? `webrtc:${item.webrtc}` : item?.ws_flv || item?.flv || "";
@@ -262,7 +262,7 @@ export default function DeviceRecordingDetailView() {
       ? { start: selectedSegment.start, end: selectedSegment.end }
       : dayRangeSeconds(selectedDate);
     try {
-      const res = await StartDeviceDownload(channelId, { start_time: start, end_time: end });
+      const res = await StartDeviceDownload(channelId, { start_at: start, end_at: end });
       const task = (res as any)?.data as DeviceDownloadTask;
       setDownloadTask(task ?? { state: "streaming" });
       message.success(t("download_started"));
