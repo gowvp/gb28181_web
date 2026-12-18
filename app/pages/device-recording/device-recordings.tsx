@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { Cctv, Download, Film, Monitor } from "lucide-react";
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { GlassButton } from "~/components/ui/glass-button";
 import { GlassSegment } from "~/components/ui/glass-segment";
 import { cn } from "~/lib/utils";
+import { isAlarmChannel } from "~/lib/gb-channel-type";
 import {
   FindDevicesChannels,
   findDevicesChannelsKey,
@@ -77,11 +78,6 @@ export default function DeviceRecordingsView() {
           />
         ) : (
           <div className="space-y-3">
-            {/* 说明条：解释与本地录像的区别 + 设备能力差异 */}
-            <div className="rounded-2xl border border-amber-200/70 bg-amber-50/80 px-4 py-3 text-[13px] leading-relaxed text-amber-900">
-              {t("device_recordings_notice")}
-            </div>
-
             {devices.map((device) => (
               <DeviceRecordCard key={device.id} device={device} />
             ))}
@@ -96,7 +92,18 @@ export default function DeviceRecordingsView() {
 function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
-  const channels = device.children || [];
+  const [chKey, setChKey] = useState("");
+  // 报警通道（GB28181 类型 134/135）无视频流与录像回放，不进列表
+  const channels = (device.children || []).filter(
+    (ch) => !isAlarmChannel(ch.channel_id),
+  );
+  const filteredChannels = chKey
+    ? channels.filter(
+        (c) =>
+          (c.name || "").toLowerCase().includes(chKey.toLowerCase()) ||
+          (c.channel_id || "").toLowerCase().includes(chKey.toLowerCase()),
+      )
+    : channels;
 
   return (
     <Card
@@ -159,8 +166,22 @@ function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
             {t("no_channels")}
           </div>
         ) : (
-          <div className="divide-y divide-gray-200/60">
-            {channels.map((ch) => (
+          <>
+          <div className="mb-2">
+            <input
+              className="w-full rounded border border-gray-200 px-2 py-1 text-[12px]"
+              placeholder={t("channel_search_placeholder")}
+              value={chKey}
+              onChange={(e) => setChKey(e.target.value)}
+            />
+          </div>
+          <div className="max-h-72 divide-y divide-gray-200/60 overflow-y-auto">
+            {filteredChannels.length === 0 ? (
+              <div className="py-3 text-center text-[12px] text-gray-400">
+                {t("channel_no_match")}
+              </div>
+            ) : (
+              filteredChannels.map((ch) => (
               <ChannelRow
                 key={ch.id}
                 channel={ch}
@@ -171,8 +192,10 @@ function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
                   )
                 }
               />
-            ))}
+              ))
+            )}
           </div>
+          </>
         )}
       </CardContent>
     </Card>

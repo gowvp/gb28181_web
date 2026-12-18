@@ -65,7 +65,7 @@ export const API_CATEGORIES: ApiCategory[] = [
       {
         method: "POST", path: "/devices", desc: { zh: "添加设备（type 区分 GB28181/ONVIF/RTMP/RTSP）", en: "Add device (type: GB28181/ONVIF/RTMP/RTSP)" },
         example: {
-          curl: "curl -X POST '/devices?token=<TOKEN>' -H 'Content-Type: application/json' -d '{\"device_id\":\"32010200001320000001\",\"name\":\"NVR1\",\"type\":\"GB28181\"}'",
+          curl: "curl -X POST '/devices' -H 'Authorization: Bearer <TOKEN>' -H 'Content-Type: application/json' -d '{\"device_id\":\"32010200001320000001\",\"name\":\"NVR1\",\"type\":\"GB28181\"}'",
           python: "requests.post(URL + '/devices', json={'device_id': '3201...', 'name': 'NVR1', 'type': 'GB28181'}, headers=H)",
           go: "body, _ := json.Marshal(map[string]string{'device_id': '3201...', 'name': 'NVR1', 'type': 'GB28181'})",
         },
@@ -96,7 +96,7 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: "POST", path: "/channels/<ID>/record_mode", desc: { zh: "设置录像模式", en: "Set record mode" },
         params: { zh: "body: mode=always/ai/none", en: "body: mode=always/ai/none" },
         example: {
-          curl: "curl -X POST '/channels/<ID>/record_mode?token=<TOKEN>' -H 'Content-Type: application/json' -d '{\"mode\":\"none\"}'",
+          curl: "curl -X POST '/channels/<ID>/record_mode' -H 'Authorization: Bearer <TOKEN>' -H 'Content-Type: application/json' -d '{\"mode\":\"none\"}'",
           python: "requests.post(URL + f'/channels/{cid}/record_mode', json={'mode': 'none'}, headers=H)",
           go: "body, _ := json.Marshal(map[string]string{'mode': 'none'})",
         },
@@ -109,7 +109,15 @@ export const API_CATEGORIES: ApiCategory[] = [
     key: "play",
     name: { zh: "实时播放", en: "Live Play" },
     endpoints: [
-      { method: "POST", path: "/channels/<ID>/play", desc: { zh: "播放（返回各协议地址）", en: "Play (returns addresses per protocol)" } },
+      {
+        method: "POST",
+        path: "/channels/<ID>/play",
+        desc: { zh: "播放（返回各协议地址）", en: "Play (returns addresses per protocol)" },
+        params: {
+          zh: "query（可选）streamnumber: 0=主码流 1=子码流，省略沿用上次选择",
+          en: "query (optional) streamnumber: 0=main stream 1=sub stream; omit to keep previous choice",
+        },
+      },
       { method: "POST", path: "/channels/<ID>/stop", desc: { zh: "停止播放（幂等）", en: "Stop play (idempotent)" } },
     ],
   },
@@ -121,7 +129,7 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: "POST", path: "/channels/<ID>/ptz/control", desc: { zh: "云台控制", en: "PTZ control" },
         params: { zh: "body: 命令/速度等", en: "body: command/speed etc." },
         example: {
-          curl: "curl -X POST '/channels/<ID>/ptz/control?token=<TOKEN>' -H 'Content-Type: application/json' -d '{\"command\":\"up\",\"speed\":50}'",
+          curl: "curl -X POST '/channels/<ID>/ptz/control' -H 'Authorization: Bearer <TOKEN>' -H 'Content-Type: application/json' -d '{\"command\":\"up\",\"speed\":50}'",
           python: "requests.post(URL + f'/channels/{cid}/ptz/control', json={'command': 'up', 'speed': 50}, headers=H)",
           go: "body, _ := json.Marshal(map[string]any{'command': 'up', 'speed': 50})",
         },
@@ -138,16 +146,18 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: "POST", path: "/channels/<ID>/records", desc: { zh: "录像目录查询（RecordInfo）", en: "Record directory query (RecordInfo)" },
         params: { zh: "body: start_at/end_at 秒或毫秒（旧 start/end 已弃用）, type=time/event", en: "body: start_at/end_at Unix seconds or milliseconds, type=time/event" },
         example: {
-          curl: "curl -X POST '/channels/<ID>/records?token=<TOKEN>' -H 'Content-Type: application/json' -d '{\"start_at\":1797000000,\"end_at\":1797086400,\"type\":\"time\"}'",
+          curl: "curl -X POST '/channels/<ID>/records' -H 'Authorization: Bearer <TOKEN>' -H 'Content-Type: application/json' -d '{\"start_at\":1797000000,\"end_at\":1797086400,\"type\":\"time\"}'",
           python: "requests.post(URL + f'/channels/{cid}/records', json={'start_at': 1797000000, 'end_at': 1797086400, 'type': 'time'}, headers=H)",
           go: `body, _ := json.Marshal(map[string]any{"start_at": 1797000000, "end_at": 1797086400, "type": "time"})`,
         },
       },
+      { method: "GET", path: "/channels/<ID>/records/progress", desc: { zh: "录像目录查询进度（sn 来自查询响应）", en: "Record query progress (sn from the query response)" }, params: { zh: "query: sn（必填）；仅返回属于该通道的进度，查询结束 10 分钟后过期", en: "query: sn (required); only progress owned by this channel, expires 10 min after the query ends" } },
+      { method: "GET", path: "/channels/<ID>/record-calendar", desc: { zh: "某月有录像的日期（日历蓝点）", en: "Days with recordings in a month (calendar dots)" }, params: { zh: "query: month=YYYY-MM", en: "query: month=YYYY-MM" } },
       {
         method: "POST", path: "/channels/<ID>/playback", desc: { zh: "录像回放（Playback INVITE）", en: "Record playback (Playback INVITE)" },
         params: { zh: "body: start_at/end_at 秒或毫秒（旧 start_time/end_time 已弃用）", en: "body: start_at/end_at Unix seconds or milliseconds" },
         example: {
-          curl: "curl -X POST '/channels/<ID>/playback?token=<TOKEN>' -H 'Content-Type: application/json' -d '{\"start_at\":1797000000,\"end_at\":1797003600}'",
+          curl: "curl -X POST '/channels/<ID>/playback' -H 'Authorization: Bearer <TOKEN>' -H 'Content-Type: application/json' -d '{\"start_at\":1797000000,\"end_at\":1797003600}'",
           python: "requests.post(URL + f'/channels/{cid}/playback', json={'start_at': 1797000000, 'end_at': 1797003600}, headers=H)",
           go: `body, _ := json.Marshal(map[string]int64{"start_at": 1797000000, "end_at": 1797003600})`,
         },
@@ -156,7 +166,7 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: "POST", path: "/channels/<ID>/download", desc: { zh: "录像下载（ZLM 录制归档）", en: "Record download (ZLM recording archive)" },
         params: { zh: "body: start_at/end_at 秒或毫秒（旧 start_time/end_time 已弃用）", en: "body: start_at/end_at Unix seconds or milliseconds" },
         example: {
-          curl: "curl -X POST '/channels/<ID>/download?token=<TOKEN>' -H 'Content-Type: application/json' -d '{\"start_at\":1797000000,\"end_at\":1797003600}'",
+          curl: "curl -X POST '/channels/<ID>/download' -H 'Authorization: Bearer <TOKEN>' -H 'Content-Type: application/json' -d '{\"start_at\":1797000000,\"end_at\":1797003600}'",
           python: "requests.post(URL + f'/channels/{cid}/download', json={'start_at': 1797000000, 'end_at': 1797003600}, headers=H)",
           go: `body, _ := json.Marshal(map[string]int64{"start_at": 1797000000, "end_at": 1797003600})`,
         },
@@ -224,8 +234,8 @@ export function genericExample(ep: ApiEndpoint): ApiExample {
   const url = ep.path;
   return {
     curl: m === "GET"
-      ? "curl '" + url + "?token=<TOKEN>'"
-      : "curl -X " + m + " '" + url + "?token=<TOKEN>' -H 'Content-Type: application/json'",
+      ? "curl -H 'Authorization: Bearer <TOKEN>' '" + url + "'"
+      : "curl -X " + m + " -H 'Authorization: Bearer <TOKEN>' -H 'Content-Type: application/json' '" + url + "'",
     python: "requests." + m.toLowerCase() + "(URL + '" + url + "', headers=H)",
     go: "req, _ := http.NewRequest('" + m + "', URL + '" + url + "', nil)\nreq.Header.Set('Authorization', 'Bearer <TOKEN>')",
   };

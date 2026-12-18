@@ -39,8 +39,8 @@ export const TableQuery = forwardRef<TableQueryRef<any>, TableQueryProps<any>>(
     const [filters, setFilters] = useState(defaultFilters);
     const queryClient = useQueryClient();
 
-    // 查询数据
-    const { data, isLoading } = useQuery({
+    // 查询数据（失败时把错误交给页面明确展示，不能显示成"暂无数据"）
+    const { data, isLoading, isError, error } = useQuery({
       queryKey: [queryKey, filters],
       queryFn: () => fetchFn(filters),
       refetchInterval: 5000,
@@ -127,6 +127,21 @@ export const TableQuery = forwardRef<TableQueryRef<any>, TableQueryProps<any>>(
       delMutate,
       delIsPending,
     }));
+
+    if (isError) {
+      const msg =
+        (error as { response?: { data?: { msg?: string } } })?.response?.data?.msg ||
+        (error as Error)?.message ||
+        "query failed";
+      return (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800"
+        >
+          {msg}
+        </div>
+      );
+    }
 
     return (
       <XTable

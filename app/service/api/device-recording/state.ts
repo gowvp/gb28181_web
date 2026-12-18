@@ -22,6 +22,20 @@ export type DeviceRecordDate = {
   items: DeviceRecordItem[];
 };
 
+/** 录像日历某天段数（有录像标蓝点用） */
+export type RecordCalendarDay = {
+  /** 日期 YYYY-MM-DD */
+  date: string;
+  /** 当天录像段数 */
+  count: number;
+};
+
+export type RecordCalendarResponse = {
+  code: number;
+  data: { month: string; days: RecordCalendarDay[] };
+  msg: string;
+};
+
 /** 设备录像目录查询结果（GB28181 RecordInfo） */
 export type DeviceRecords = {
   /** 存在录像的天数 */
@@ -61,7 +75,7 @@ export type DevicePlaybackResponse = {
     flv: string;
     rtmp: string;
     rtsp: string;
-    ws_flv?: string;
+    "ws-flv"?: string;
     webrtc?: string;
     hls?: string;
   }>;

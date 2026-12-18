@@ -3,13 +3,15 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Tag, Button as AntdButton } from "antd";
+import { Tag, Button as AntdButton, Checkbox, Modal } from "antd";
 import type { TableProps } from "antd";
 import { Button } from "~/components/ui/button";
 import dayjs from "dayjs";
 import { Card, CardContent } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { TableQuery } from "~/components/xui/table-query";
+import { API_CATEGORIES } from "~/pages/api-docs/api-docs.data";
+import { scopeOfClass, SCOPE_CLASSES } from "~/pages/api-docs/scope";
 import { XButtonDelete } from "~/components/xui/button";
 import {
   Popover,
@@ -46,42 +48,70 @@ export default function DeveloperView() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<string[]>(["read"]);
+  const [modalOpen, setModalOpen] = useState(false);
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: [findAPITokensKey],
     queryFn: FindAPITokens,
   });
   const items: APITokenItem[] = data?.data?.items ?? [];
+  const listError = isError
+    ? (error as { response?: { data?: { msg?: string } } })?.response?.data?.msg ||
+      (error as Error)?.message ||
+      t("token_list_load_failed")
+    : "";
 
   const refresh = () => qc.invalidateQueries({ queryKey: [findAPITokensKey] });
 
   const onCreate = async () => {
     if (!name.trim()) return;
     try {
-      const res = await CreateAPIToken(name.trim());
+      const res = await CreateAPIToken(name.trim(), scopes);
       const tok = res.data?.token;
+      // 仅在后端确认创建成功（返回明文）后才展示新令牌
       if (tok) {
         setCreatedToken(tok);
         setName("");
+        setModalOpen(false);
         refresh();
       } else {
         toast.error(t("token_create_failed"));
       }
     } catch (err) {
-      toast.error(String((err as Error)?.message ?? err));
+      toast.error(
+        (err as { response?: { data?: { msg?: string } } })?.response?.data?.msg ||
+          (err as Error)?.message ||
+          t("token_create_failed"),
+      );
     }
   };
 
+  const errMsg = (err: unknown) =>
+    (err as { response?: { data?: { msg?: string } } })?.response?.data?.msg ||
+    (err as Error)?.message ||
+    t("token_action_failed");
+
   const onRevoke = async (id: number) => {
-    await RevokeAPIToken(id);
-    refresh();
+    try {
+      await RevokeAPIToken(id);
+      toast.success(t("token_revoke_ok"));
+      refresh();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
   };
 
   const onDelete = async (id: number) => {
-    await DeleteAPIToken(id);
-    refresh();
+    try {
+      await DeleteAPIToken(id);
+      toast.success(t("token_delete_ok"));
+      refresh();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
   };
 
   const copy = (text: string) => {
@@ -162,6 +192,19 @@ export default function DeveloperView() {
           <Tag color="green">{t("token_status_active")}</Tag>
         ),
     },
+    {
+      title: t("token_scopes_title"),
+      dataIndex: "scopes",
+      key: "scopes",
+      render: (sc: string[]) =>
+        sc.length === 0 ? (
+          <Tag color="orange">{t("token_class_legacy")}</Tag>
+        ) : (
+          sc.map((s) => (
+            <Tag key={s}>{t("token_class_" + s)}</Tag>
+          ))
+        ),
+    },
     { title: t("token_call_count"), dataIndex: "call_count", key: "call_count" },
     {
       title: t("token_last_used"),
@@ -183,7 +226,14 @@ export default function DeveloperView() {
   ];
 
   // 移动端：卡片列表（不溢出、元素可控）；桌面端：TableQuery 表格
-  const mobileList = (
+  const mobileList = listError ? (
+    <div
+      role="alert"
+      className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800"
+    >
+      {listError}
+    </div>
+  ) : (
     <div className="space-y-2">
       {items.length === 0 && !isLoading ? (
         <div className="py-4 text-center text-[12.5px] text-slate-400">
@@ -227,6 +277,39 @@ export default function DeveloperView() {
       ))}
     </div>
   );
+
+  const allEndpoints = API_CATEGORIES.flatMap((c) => c.endpoints);
+  const coverageGroups = [
+    {
+      key: "read",
+      label: t("token_class_read"),
+      items: allEndpoints.filter((e) => scopeOfClass(e.method, e.path) === "read"),
+    },
+    {
+      key: "create",
+      label: t("token_sub_create"),
+      items: allEndpoints.filter(
+        (e) => scopeOfClass(e.method, e.path) === "write" && e.method === "POST",
+      ),
+    },
+    {
+      key: "update",
+      label: t("token_sub_update"),
+      items: allEndpoints.filter(
+        (e) => scopeOfClass(e.method, e.path) === "write" && e.method === "PUT",
+      ),
+    },
+    {
+      key: "delete",
+      label: t("token_class_delete"),
+      items: allEndpoints.filter((e) => scopeOfClass(e.method, e.path) === "delete"),
+    },
+    {
+      key: "action",
+      label: t("token_class_action"),
+      items: allEndpoints.filter((e) => scopeOfClass(e.method, e.path) === "action"),
+    },
+  ];
 
   return (
     <div className="bg-transparent p-4 sm:p-6">
@@ -274,15 +357,44 @@ export default function DeveloperView() {
           </div>
           <CardContent className="space-y-3 px-4 pb-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Input
-                placeholder={t("token_name_placeholder")}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="max-w-xs"
-              />
-              <Button size="sm" onClick={onCreate}>
+              <AntdButton
+                type="primary"
+                size="small"
+                onClick={() => setModalOpen(true)}
+              >
                 {t("token_create")}
-              </Button>
+              </AntdButton>
+              <details className="w-full">
+                <summary className="cursor-pointer text-[12px] text-blue-600">
+                  {t("token_scope_coverage")}
+                </summary>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {SCOPE_CLASSES.map((cls) => (
+                    <div
+                      key={cls}
+                      className="rounded-lg border border-slate-200/60 bg-white/60 p-2"
+                    >
+                      <div className="mb-1 text-[12px] font-semibold text-slate-600">
+                        {t("token_class_" + cls)}
+                      </div>
+                      <ul className="space-y-0.5">
+                        {API_CATEGORIES.flatMap((cat) =>
+                          cat.endpoints
+                            .filter((e) => scopeOfClass(e.method, e.path) === cls)
+                            .map((e) => (
+                              <li
+                                key={e.method + e.path}
+                                className="text-[11px] text-slate-500"
+                              >
+                                <span className="font-mono">{e.method}</span> {e.path}
+                              </li>
+                            )),
+                        )}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </details>
             </div>
             {createdToken ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-[12.5px] text-amber-900">
@@ -301,6 +413,54 @@ export default function DeveloperView() {
                 </div>
               </div>
             ) : null}
+            <Modal
+              open={modalOpen}
+              title={t("token_create_modal_title")}
+              okText={t("token_confirm")}
+              cancelText={t("token_cancel")}
+              onOk={onCreate}
+              onCancel={() => setModalOpen(false)}
+            >
+              <div className="space-y-3">
+                <Input
+                  placeholder={t("token_name_placeholder")}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <Checkbox.Group
+                  value={scopes}
+                  onChange={(vals) => setScopes(vals as string[])}
+                  options={[
+                    { label: t("token_class_read"), value: "read" },
+                    { label: t("token_class_write"), value: "write" },
+                    { label: t("token_class_delete"), value: "delete" },
+                    { label: t("token_class_action"), value: "action" },
+                  ]}
+                />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {coverageGroups.map((g) => (
+                    <div
+                      key={g.key}
+                      className="rounded-lg border border-slate-200/60 bg-white/60 p-2"
+                    >
+                      <div className="mb-1 text-[12px] font-semibold text-slate-600">
+                        {g.label}
+                      </div>
+                      <ul className="max-h-40 space-y-0.5 overflow-y-auto">
+                        {g.items.map((e) => (
+                          <li
+                            key={e.method + e.path}
+                            className="text-[11px] text-slate-500"
+                          >
+                            <span className="font-mono">{e.method}</span> {e.path}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Modal>
             {isMobile ? (
               mobileList
             ) : (

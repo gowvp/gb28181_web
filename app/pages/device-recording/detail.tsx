@@ -23,10 +23,10 @@ import {
   FindDevicesChannels,
   findDevicesChannelsKey,
 } from "~/service/api/device/device";
-import { GetToken } from "~/service/config/http";
 import {
   BuildDownloadFileUrl,
   GetDeviceDownloadTask,
+  FindRecordCalendar,
   ListDeviceDownloadFiles,
   QueryDeviceRecords,
   StartDeviceDownload,
@@ -84,17 +84,58 @@ function fmtBytes(n: number) {
  * 2. 回放需建立 INVITE 会话（3~6s），离开页面必须 /stop 释放设备
  * 3. 下载是异步任务，需轮询状态，完成后可下载文件到本地
  */
+
+/** 错误提取：优先后端真实返回 msg/reason；仅 trace_id 时如实告知并附 trace 线索；最后兜底 */
+function extractErrMsg(err: any, fallback: string): string {
+  const d = err?.response?.data;
+  if (d?.msg) return String(d.msg);
+  if (d?.reason) return String(d.reason);
+  if (d?.trace_id) {
+    return `后端未返回具体原因（trace_id=${d.trace_id}），可凭此查服务端日志`;
+  }
+  return String(err?.message || fallback);
+}
+
 export default function DeviceRecordingDetailView() {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const playerRef = useRef<PlayerRef | null>(null);
+  const [nativeUrl, setNativeUrl] = useState("");
 
   const searchParams = new URLSearchParams(window.location.search);
   const [channelId, setChannelId] = useState(searchParams.get("cid") || "");
+  // 录像日历：按月拉取有录像的天（DatePicker 蓝点）
+  const [calDays, setCalDays] = useState<Map<string, number>>(new Map());
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const d = searchParams.get("date");
     return d ? new Date(`${d}T00:00:00`) : new Date();
   });
+  // 前端串行队列：日历拉取与查询录像共用，避免两条 RecordInfo 并发打同一 NVR
+  // 互相挤掉唯一响应（设备串行单应答 → 后到的超时/排队超时）
+  const opChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueueOp = useCallback(<T,>(fn: () => Promise<T>): Promise<T> => {
+    const next = opChainRef.current.then(fn, fn);
+    opChainRef.current = next.catch(() => {});
+    return next;
+  }, []);
+
+  // 按月拉取录像日历（DatePicker 蓝点）
+  const calMonth = dayjs(selectedDate).format("YYYY-MM");
+  useEffect(() => {
+    if (!channelId) return;
+    let cancelled = false;
+    enqueueOp(() => FindRecordCalendar(channelId, calMonth))
+      .then((res) => {
+        if (cancelled) return;
+        const m = new Map<string, number>();
+        for (const d of res.data?.data?.days ?? []) m.set(d.date, d.count);
+        setCalDays(m);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [channelId, calMonth, enqueueOp]);
   const [recordType, setRecordType] = useState<DeviceRecordType>("time");
 
   const [queryState, setQueryState] = useState<QueryState>("idle");
@@ -217,18 +258,26 @@ export default function DeviceRecordingDetailView() {
     setRecords(null);
     const { start, end } = dayRangeSeconds(selectedDate);
     try {
-      const res = await QueryDeviceRecords(channelId, { start_at: start, end_at: end, type: recordType });
+      // 经前端串行队列：等日历拉取结束再发查询，防并发挤掉设备唯一响应
+      const res = await enqueueOp(() =>
+        QueryDeviceRecords(channelId, {
+          start_at: start,
+          end_at: end,
+          type: recordType,
+        }),
+      );
       const day = (res as any)?.data?.list?.[0] ?? null;
       setRecords(day);
       setQueryState(day && day.items?.length ? "success" : "empty");
     } catch (err: any) {
-      const msg = String(err?.response?.data?.msg || err?.message || "");
-      // 后端 15s 超时 → 设备不支持 RecordInfo（GB28181 选配功能）
-      if (/timeout|超时/i.test(msg)) {
+      const msg = extractErrMsg(err, t("query_failed"));
+      // 只有设备明确不支持（如"仅 GB28181 通道支持设备录像查询"）才走不支持提示；
+      // 超时（含排队超时/设备无响应）按错误展示后端真实原因，不再误标"不支持"
+      if (/不支持|仅 GB28181/i.test(msg)) {
         setQueryState("unsupported");
       } else {
         setQueryState("error");
-        setQueryError(msg || t("query_failed"));
+        setQueryError(msg);
       }
     }
   };
@@ -244,16 +293,30 @@ export default function DeviceRecordingDetailView() {
         end_at: seg.end,
       });
       const item = (res as any)?.data?.items?.[0];
-      const link = item?.webrtc ? `webrtc:${item.webrtc}` : item?.ws_flv || item?.flv || "";
+      const link = item?.webrtc ? `webrtc:${item.webrtc}` : item?.["ws-flv"] || item?.flv || "";
       if (!link) throw new Error("no play link");
+      // 原生地址（ws-flv/rtsp/flv）：桌面端 webrtc 失败时回退 libmpv 用
+      setNativeUrl(item?.["ws-flv"] || item?.flv || item?.rtsp || item?.rtmp || "");
       setPlayLink(link);
       playerRef.current?.play(link);
       setPlayState("playing");
     } catch (err: any) {
       setPlayState("failed");
-      setPlayError(String(err?.response?.data?.msg || err?.message || t("playback_failed")));
+      setPlayError(extractErrMsg(err, t("playback_failed")));
     }
   };
+
+  // 下载时间范围选择（datetime-local，默认同步选中段或整天）
+  const [rangeStart, setRangeStart] = useState("");
+  const [rangeEnd, setRangeEnd] = useState("");
+
+  useEffect(() => {
+    const range = selectedSegment
+      ? { start: selectedSegment.start, end: selectedSegment.end }
+      : dayRangeSeconds(selectedDate);
+    setRangeStart(dayjs(range.start * 1000).format("YYYY-MM-DDTHH:mm"));
+    setRangeEnd(dayjs(range.end * 1000).format("YYYY-MM-DDTHH:mm"));
+  }, [selectedSegment, selectedDate]);
 
   const handleDownload = async () => {
     if (!channelId) return;
@@ -268,6 +331,31 @@ export default function DeviceRecordingDetailView() {
       message.success(t("download_started"));
     } catch (err: any) {
       message.error(String(err?.response?.data?.msg || err?.message || t("download_failed")));
+    }
+  };
+
+  const handleDownloadRange = async () => {
+    if (!channelId || !rangeStart || !rangeEnd) return;
+    const start = dayjs(rangeStart).unix();
+    const end = dayjs(rangeEnd).unix();
+    if (end <= start) {
+      message.error(t("download_range_invalid"));
+      return;
+    }
+    try {
+      const res = await StartDeviceDownload(channelId, {
+        start_at: start,
+        end_at: end,
+      });
+      const task = (res as any)?.data as DeviceDownloadTask;
+      setDownloadTask(task ?? { state: "streaming" });
+      message.success(t("download_started"));
+    } catch (err: any) {
+      message.error(
+        String(
+          err?.response?.data?.msg || err?.message || t("download_failed"),
+        ),
+      );
     }
   };
 
@@ -344,6 +432,19 @@ export default function DeviceRecordingDetailView() {
                 <DatePicker
                   value={dayjs(selectedDate)}
                   allowClear={false}
+                  dateRender={(current) => {
+                    const cnt = calDays.get(current.format("YYYY-MM-DD")) ?? 0;
+                    return (
+                      <div className="flex h-full w-full flex-col items-center justify-center leading-none">
+                        <span>{current.date()}</span>
+                        {cnt > 0 ? (
+                          <span className="mt-0.5 h-1 w-1 rounded-full bg-blue-500" />
+                        ) : (
+                          <span className="mt-0.5 h-1 w-1" />
+                        )}
+                      </div>
+                    );
+                  }}
                   onChange={(v: Dayjs | null) => {
                     if (!v) return;
                     const d = v.toDate();
@@ -406,7 +507,7 @@ export default function DeviceRecordingDetailView() {
         {/* 播放器区 */}
         <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
           {playState === "playing" && playLink ? (
-            <Player ref={playerRef} link={playLink} />
+            <Player ref={playerRef} link={playLink} nativeUrl={nativeUrl} channelId={channelId} />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-gray-400">
               {playState === "connecting" ? (
@@ -487,7 +588,28 @@ export default function DeviceRecordingDetailView() {
                     <Download className="mr-1 h-3.5 w-3.5" />
                     {selectedSegment ? t("download_segment") : t("download_whole_day")}
                   </GlassButton>
-                  <Button size="small" icon={<Square className="h-3.5 w-3.5" />} onClick={handleStop}>
+                  <input
+                    type="datetime-local"
+                    className="rounded border border-gray-200 px-2 py-1 text-[12px]"
+                    value={rangeStart}
+                    onChange={(e) => setRangeStart(e.target.value)}
+                  />
+                  <span className="text-[12px] text-gray-400">-</span>
+                  <input
+                    type="datetime-local"
+                    className="rounded border border-gray-200 px-2 py-1 text-[12px]"
+                    value={rangeEnd}
+                    onChange={(e) => setRangeEnd(e.target.value)}
+                  />
+                  <GlassButton size="sm" onClick={handleDownloadRange}>
+                    <Download className="mr-1 h-3.5 w-3.5" />
+                    {t("download_range")}
+                  </GlassButton>
+                  <Button
+                    size="small"
+                    icon={<Square className="h-3.5 w-3.5" />}
+                    onClick={handleStop}
+                  >
                     {t("stop")}
                   </Button>
                 </div>
@@ -588,7 +710,11 @@ export default function DeviceRecordingDetailView() {
                     </div>
                   </div>
                   <a
-                    href={BuildDownloadFileUrl(channelId, f.name, GetToken() || undefined)}
+                    href={BuildDownloadFileUrl(
+                      channelId,
+                      f.name,
+                      f.download_token || undefined,
+                    )}
                     className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-[12px] font-medium text-blue-700 hover:bg-blue-100"
                   >
                     {t("download_to_local")}

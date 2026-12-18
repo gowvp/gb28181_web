@@ -27,13 +27,23 @@ export async function QueryDeviceRecords(
     start_at: params.start_at,
     end_at: params.end_at,
     type: params.type ?? "time",
-  }, undefined, 30000); // 后端 15s 超时，留 30s 余量避免前端先超时
+  }, undefined, 60000); // 后端：排队最多 15s + 查询 15s = 30s，留余量防前端先超时
 }
 
 /**
  * 发起设备录像回放（GB28181 Playback INVITE）
  * 返回与实时播放同构的播放地址；失败时设备可能拒绝（不支持 Playback）。
  */
+import type { RecordCalendarResponse } from "./state";
+
+/** 某通道某月哪些天有录像（日历蓝点用） */
+export async function FindRecordCalendar(channelId: string, month: string) {
+  return await GET<RecordCalendarResponse>(
+    `/channels/${channelId}/record-calendar`,
+    { month },
+  );
+}
+
 export async function StartDevicePlayback(
   channelId: string,
   params: DevicePlaybackParams,
@@ -75,6 +85,8 @@ export async function ListDeviceDownloadFiles(channelId: string) {
 export type DownloadFileItem = {
   name: string;
   stream: string;
+  /** 短时、限定本文件的下载直链令牌（由列表接口签发，不暴露登录 JWT） */
+  download_token?: string;
   date: string;
   size: number;
   mod_time: number;
