@@ -1,8 +1,9 @@
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { checkVersion, checkVersionKey } from "~/service/api/version/version";
 
 /** 项目相关链接常量 */
-const GITHUB_URL = "https://github.com/gowvp/gb28181_web";
+const GITHUB_URL = "https://github.com/gowvp/owl";
 const GITEE_URL = "https://gitee.com/gowvp/gb28181";
 const BILIBILI_URL = "https://www.bilibili.com/video/BV1QLQeYHEXb";
 const AUTHOR_URL = "https://github.com/ixugo";
@@ -34,6 +35,7 @@ function GithubBrandIcon({ className }: { className?: string }) {
  * 顶部 OWL 品牌区（logo + 标题 + 版本号），中部链接图标，底部版权。
  */
 export default function AboutSettings() {
+  const { t } = useTranslation("common");
   const { data: versionInfo } = useQuery({
     queryKey: [checkVersionKey],
     queryFn: checkVersion,
@@ -53,7 +55,7 @@ export default function AboutSettings() {
           OWL
         </div>
         <div className="mt-1 text-[11px] text-slate-400 font-mono">
-          {versionInfo?.current_version || "未知版本"}
+          {versionInfo?.current_version || t("settings_version_unknown")}
         </div>
       </div>
 
@@ -93,7 +95,7 @@ export default function AboutSettings() {
             className="w-6 h-6 rounded-md"
           />
           <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
-            视频教程
+            {t("settings_video_tutorial")}
           </span>
         </a>
       </div>

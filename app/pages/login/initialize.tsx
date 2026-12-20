@@ -1,5 +1,8 @@
 import { Form, Input, message } from "antd";
 import { useRef, useState } from "react";
+import ReceiveAddressInput, {
+  receiveAddressRules,
+} from "~/components/settings/receive_address_input";
 import { Button } from "~/components/ui/button";
 import { type InitializationSetup, initialize } from "~/service/api/user/user";
 import "./initialize.css";
@@ -11,10 +14,10 @@ type Fields = {
   sip_host?: string;
   sip_id?: string;
   sip_password?: string;
-  sdp_ip?: string;
+  sdp_ip: string;
   onvif_password?: string;
 };
-const STEPS = ["GB/T 28181", "ONVIF", "防火墙与安全组", "账号密码"];
+const STEPS = ["GB/T 28181", "ONVIF", "防火墙与安全组", "登录账号"];
 const STEP_FIELDS: (keyof Fields)[][] = [
   ["sip_host", "sip_id", "sip_password", "sdp_ip"],
   ["onvif_password"],
@@ -88,9 +91,7 @@ export default function InitializeView({
         username: values.username.trim(),
         password: values.password,
         ...(Object.keys(sip).length ? { sip } : {}),
-        ...(values.sdp_ip?.trim()
-          ? { media: { sdp_ip: values.sdp_ip.trim() } }
-          : {}),
+        media: { sdp_ip: values.sdp_ip.trim() },
         ...(values.onvif_password
           ? { onvif_password: values.onvif_password }
           : {}),
@@ -176,10 +177,15 @@ export default function InitializeView({
               aria-label="GB/T 28181"
               className="init-page init-connection"
             >
-              <Form.Item name="sip_host" label="SIP 服务地址">
-                <Input
-                  placeholder="设备可达的 IP 或主机名，留空自动探测"
-                  maxLength={253}
+              <Form.Item
+                name="sdp_ip"
+                label="国标收流 IP"
+                rules={receiveAddressRules("请输入国标收流 IP")}
+                tooltip="设备将向此地址推送媒体流；与 SIP 信令地址及媒体管理 API 地址独立。"
+              >
+                <ReceiveAddressInput
+                  initialization
+                  lanIPs={info.media.lan_ips}
                 />
               </Form.Item>
               <Form.Item
@@ -206,23 +212,16 @@ export default function InitializeView({
                   placeholder="留空支持免密注册"
                 />
               </Form.Item>
-              <Form.Item
-                name="sdp_ip"
-                label="国标收流 IP"
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: "请输入国标收流 IP",
-                  },
-                ]}
-                tooltip="设备将向此地址推送媒体流；与 SIP 信令地址及媒体管理 API 地址独立。"
-              >
-                <Input placeholder="设备可达的 IPv4 或域名" maxLength={253} />
+              <Form.Item name="sip_host" label="SIP 服务地址">
+                <ReceiveAddressInput
+                  initialization
+                  lanIPs={info.media.lan_ips}
+                  placeholder="选择或输入设备可达的 IP / 域名，留空自动探测"
+                />
               </Form.Item>
               <p className="init-note">
-                收流 IP
-                应能被设备访问；部署在云端或容器中时，需同时核对公网地址和端口映射。
+                收流 IP 应能被设备访问。Docker
+                桥接部署请用宿主机可达地址；公网出口 IP 不代表端口已映射。
               </p>
             </section>
             <section
@@ -261,7 +260,7 @@ export default function InitializeView({
               className="init-page"
             >
               <p className="init-port-hint">
-                请根据实际 docker compose 映射端口配置安全组
+                Docker 用户请根据实际 compose 映射端口配置安全组
               </p>
               <div className="init-table-wrap">
                 <table className="init-ports">
@@ -304,7 +303,7 @@ export default function InitializeView({
             </section>
             <section
               hidden={step !== 3}
-              aria-label="账号密码"
+              aria-label="登录账号"
               className="init-page init-account"
             >
               <Form.Item

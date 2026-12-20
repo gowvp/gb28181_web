@@ -3,6 +3,7 @@ import { Form, Input, Spin } from "antd";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import ReceiveAddressInput, { receiveAddressRules } from "~/components/settings/receive_address_input";
 import { isDemoMode } from "~/components/settings/general_settings";
 import { toastSuccess, toastWarn } from "~/components/xui/toast";
 import {
@@ -37,7 +38,7 @@ function AdvancedStreamOptions({
           onClick={onToggle}
           className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 transition-colors select-none font-medium cursor-pointer"
         >
-          <span>高级选择</span>
+          <span>{t("settings_advanced")}</span>
           <ChevronDown
             className={`w-3.5 h-3.5 transition-transform duration-200 ${
               show ? "rotate-180" : ""
@@ -85,12 +86,13 @@ function AdvancedStreamOptions({
  * 集中管理演示模式校验、接口提交及成功后的缓存刷新与提示。
  */
 function useStreamSettingsMutation(onSuccessCallback?: () => void) {
+  const { t } = useTranslation("common");
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (values: any) => {
       if (isDemoMode()) {
-        toastWarn("演示模式，请勿更改");
+        toastWarn(t("settings_demo_readonly"));
         throw new Error("demo");
       }
       const id = values.id || "unknown";
@@ -103,7 +105,7 @@ function useStreamSettingsMutation(onSuccessCallback?: () => void) {
           queryKey: [findMediaServersKey],
         });
       }, delay);
-      toastSuccess("收流配置已保存");
+      toastSuccess(t("settings_stream_saved"));
       onSuccessCallback?.();
     },
     onError: ErrorHandle,
@@ -178,15 +180,9 @@ export default function StreamSettings() {
         <Form.Item
           label={<span className="text-xs font-semibold text-slate-700">{t("gb_receive_address")}</span>}
           name="sdp_ip"
-          rules={[
-            { required: true, message: t("input_required") },
-            { min: 2, max: 20, message: t("address_length") },
-          ]}
+          rules={receiveAddressRules(t("input_required"))}
         >
-          <Input
-            placeholder={t("input_gb_address", "请输入 IP 或 域名")}
-            className="!w-full !px-3 !py-2 !text-xs !bg-white !border-slate-200 !rounded-xl focus-within:!ring-2 focus-within:!ring-slate-900/10 focus-within:!border-slate-300 font-mono transition-all"
-          />
+          <ReceiveAddressInput placeholder={t("input_gb_address")} />
         </Form.Item>
 
         <Form.Item
@@ -216,7 +212,7 @@ export default function StreamSettings() {
             disabled={isPending || switching}
             className="apple-btn-capsule px-5 py-2 bg-slate-900 hover:bg-black text-white text-xs font-semibold shadow-2xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
           >
-            {isPending ? "保存中..." : "保存"}
+            {isPending ? t("settings_saving") : t("save")}
           </button>
         </div>
       </Form>

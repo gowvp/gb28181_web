@@ -43,7 +43,6 @@ export default function CompletionAnimation({
           </div>
         </div>
         <h2>一切就绪</h2>
-        <p>正在为你准备功能介绍</p>
       </div>
     </Modal>
   );

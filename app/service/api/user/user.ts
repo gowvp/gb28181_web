@@ -114,7 +114,7 @@ export interface InitializeRequest {
   password: string;
   sip?: { host?: string; id?: string; password?: string };
   onvif_password?: string;
-  media?: { sdp_ip?: string };
+  media: { sdp_ip: string };
 }
 
 /** Encrypt only the account credentials, as for login. Other setup fields remain JSON. */
@@ -134,7 +134,7 @@ export async function initialize(
     {
       data: encrypted,
       ...(data.sip ? { sip: data.sip } : {}),
-      ...(data.media ? { media: data.media } : {}),
+      media: data.media,
       ...(data.onvif_password ? { onvif_password: data.onvif_password } : {}),
     },
   );
@@ -155,7 +155,7 @@ export interface InitializationSetup {
   need_init: true;
   sip: { host: string; port: number; id: string };
   onvif: { username: string };
-  media: { sdp_ip: string; type: string };
+  media: { sdp_ip: string; type: string; lan_ips?: string[] };
   firewall: InitializationPort[];
   notes: string[];
 }

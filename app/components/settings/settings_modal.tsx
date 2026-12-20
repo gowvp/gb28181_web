@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Info, KeyRound, Radio, Settings, SlidersHorizontal } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { NetworkModalShell } from "~/components/network/network_modal_shell";
@@ -8,10 +9,10 @@ import StreamSettings from "./stream_settings";
 
 /** 左侧菜单项定义 */
 const menuItems = [
-  { key: "account" as const, label: "账户设置", icon: KeyRound },
-  { key: "stream" as const, label: "收流配置", icon: Radio },
-  { key: "general" as const, label: "基础配置", icon: SlidersHorizontal },
-  { key: "about" as const, label: "关于OWL", icon: Info },
+  { key: "account" as const, label: "settings_account", icon: KeyRound },
+  { key: "stream" as const, label: "settings_stream", icon: Radio },
+  { key: "general" as const, label: "settings_general", icon: SlidersHorizontal },
+  { key: "about" as const, label: "settings_about", icon: Info },
 ];
 
 export type MenuKey = (typeof menuItems)[number]["key"];
@@ -29,6 +30,7 @@ export default function SettingsModal({
   onClose: () => void;
   initialKey?: MenuKey;
 }) {
+  const { t, i18n } = useTranslation("common");
   const [activeKey, setActiveKey] = useState<MenuKey>(initialKey);
 
   useEffect(() => {
@@ -41,14 +43,14 @@ export default function SettingsModal({
     <NetworkModalShell
       open={open}
       onClose={onClose}
-      title="设置"
-      subtitle="管理系统核心参数与服务偏好配置"
+      title={t("settings")}
+      subtitle={t("settings_subtitle")}
       icon={<Settings className="w-4 h-4" />}
       maxWidth="max-w-[660px]"
     >
       <div className="flex min-h-[400px] max-h-[70vh] overflow-hidden">
         {/* 左侧菜单：通透融入弹窗统一背景 */}
-        <nav className="w-36 border-r border-slate-100 p-3 space-y-1 shrink-0 select-none">
+        <nav data-owl-settings-nav data-owl-settings-lang={i18n.resolvedLanguage} className="w-36 border-r border-slate-100 p-3 space-y-1 shrink-0 select-none">
           {menuItems.map((item) => {
             const isActive = activeKey === item.key;
             return (
@@ -67,7 +69,7 @@ export default function SettingsModal({
                     isActive ? "text-white" : "text-slate-400"
                   }`}
                 />
-                <span>{item.label}</span>
+                <span>{t(item.label)}</span>
               </button>
             );
           })}

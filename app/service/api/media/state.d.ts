@@ -44,7 +44,7 @@ export type Ports = {
   [property: string]: any;
 };
 
-export type MediaEngineMode = "remote-zlm" | "go-zlm" | "native-zlm" | "lal";
+export type MediaEngineMode = "remote-zlm" | "go-zlm" | "lal";
 
 export type MediaEngineStatus = {
   preferred: MediaEngineMode | "auto";

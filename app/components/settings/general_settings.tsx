@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Switch } from "antd";
 import {
@@ -63,6 +64,7 @@ export function isDemoMode(): boolean {
  * localStorage 是同设备快速读取缓存，登录时从 metadata 同步到 localStorage。
  */
 export default function GeneralSettings() {
+  const { t } = useTranslation("common");
   const queryClient = useQueryClient();
 
   const { data } = useQuery({
@@ -87,12 +89,12 @@ export default function GeneralSettings() {
 
   return (
     <div>
-      <h3 className="text-base font-medium mb-4">基础配置</h3>
+      <h3 className="text-base font-medium mb-4">{t("settings_general")}</h3>
       <div className="flex items-center justify-between py-3">
         <div>
-          <div className="text-sm font-medium text-gray-900">封面毛玻璃</div>
+          <div className="text-sm font-medium text-gray-900">{t("settings_blur")}</div>
           <div className="text-xs text-gray-500 mt-0.5">
-            开启后所有通道封面加微弱模糊效果
+            {t("settings_blur_desc")}
           </div>
         </div>
         <Switch
@@ -103,9 +105,9 @@ export default function GeneralSettings() {
       </div>
       <div className="flex items-center justify-between py-3">
         <div>
-          <div className="text-sm font-medium text-gray-900">清除通知缓存</div>
+          <div className="text-sm font-medium text-gray-900">{t("settings_clear_notice")}</div>
           <div className="text-xs text-gray-500 mt-0.5">
-            清除已忽略的 WebSocket 通知，恢复所有告警推送
+            {t("settings_clear_notice_desc")}
           </div>
         </div>
         <button
@@ -113,10 +115,10 @@ export default function GeneralSettings() {
           className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer"
           onClick={() => {
             clearIgnoredNotifications();
-            toastSuccess("通知缓存已清除");
+            toastSuccess(t("settings_notice_cleared"));
           }}
         >
-          清除
+          {t("settings_clear")}
         </button>
       </div>
     </div>

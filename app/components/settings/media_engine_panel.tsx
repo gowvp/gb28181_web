@@ -1,3 +1,4 @@
+import { Popconfirm } from "antd";
 import {
   useIsMutating,
   useMutation,
@@ -6,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   getMediaEngine,
   mediaEngineKey,
@@ -17,43 +19,112 @@ import type {
 } from "~/service/api/media/state.d";
 import { isDemoMode } from "./general_settings";
 
-const labels = {
-  "remote-zlm": "远程 ZLM",
-  "go-zlm": "内置 Go-ZLM",
-  "native-zlm": "本机 MediaServer",
-  lal: "StreamSvr / Lalmax Pro",
-} satisfies Record<MediaEngineMode, string>;
-const modes = Object.keys(labels) as MediaEngineMode[];
-// 远程重连不会触发表单更新，定期单独刷新运行状态。
+const modes: readonly MediaEngineMode[] = ["remote-zlm", "go-zlm", "lal"];
 const refreshInterval = 10_000;
+const copy = {
+  zh: {
+    labels: {
+      "remote-zlm": "远程 ZLM",
+      "go-zlm": "内置 Go-ZLM",
+      lal: "StreamSvr",
+    },
+    heading: "媒体引擎",
+    active: "当前生效：",
+    preferred: "已保存偏好：",
+    inactive: "未运行",
+    online: "在线",
+    offline: "离线",
+    retrying: "离线，正在重连",
+    auto: "自动",
+    fetchError: "无法获取引擎状态，",
+    retry: "重新查询",
+    loading: "正在查询…",
+    target: "目标媒体引擎",
+    select: "选择目标引擎",
+    unavailable: "（不可用）",
+    confirm: (label: string) => `立即切换到${label}？`,
+    interruption: "将使用已保存的配置，媒体服务会短暂中断。",
+    switch: "切换",
+    cancel: "取消",
+    switching: "切换中…",
+    switchNow: "立即切换",
+    saved: "引擎偏好已保存",
+    unknown: "切换结果未知，请核对当前引擎和回滚状态。",
+    failed: (status: number) => `切换失败（${status}）`,
+    check: "请核对当前引擎和回滚状态。",
+  },
+  en: {
+    labels: {
+      "remote-zlm": "Remote ZLM",
+      "go-zlm": "Built-in Go-ZLM",
+      lal: "StreamSvr",
+    },
+    heading: "Media engine",
+    active: "Active: ",
+    preferred: "Saved preference: ",
+    inactive: "Not running",
+    online: "Online",
+    offline: "Offline",
+    retrying: "Offline, reconnecting",
+    auto: "Automatic",
+    fetchError: "Could not load the engine status. ",
+    retry: "Retry",
+    loading: "Loading…",
+    target: "Target media engine",
+    select: "Select an engine",
+    unavailable: " (unavailable)",
+    confirm: (label: string) => `Switch to ${label} now?`,
+    interruption:
+      "Media service will be briefly interrupted. Saved settings will be used.",
+    switch: "Switch",
+    cancel: "Cancel",
+    switching: "Switching…",
+    switchNow: "Switch now",
+    saved: "Engine preference saved",
+    unknown:
+      "Switch outcome unknown. Check the active engine and rollback status.",
+    failed: (status: number) => `Switch failed (${status}). `,
+    check: "Check the active engine and rollback status.",
+  },
+};
+type Copy = (typeof copy)[keyof typeof copy];
 
-// 区分请求被拒绝和响应丢失，回滚是否成功由服务端说明。
-function failureMessage(error: Error) {
-  if (!isAxiosError(error) || !error.response)
-    return "切换结果未知，请核对当前引擎和回滚状态。";
+function failureMessage(error: Error, strings: Copy) {
+  if (!isAxiosError(error) || !error.response) return strings.unknown;
   const msg = error.response.data?.msg;
-  return `切换失败（${error.response.status}）${typeof msg === "string" && msg ? msg : "请核对当前引擎和回滚状态。"}`;
+  const detail =
+    strings === copy.zh && typeof msg === "string" && msg ? msg : strings.check;
+  return strings.failed(error.response.status) + detail;
 }
 
-// 将偏好和实际状态分开显示，远程离线时仍保留远程引擎名称。
-function EngineStatus({ status }: { status: MediaEngineStatus }) {
+function EngineStatus({
+  status,
+  strings,
+}: {
+  status: MediaEngineStatus;
+  strings: Copy;
+}) {
   const { active, preferred, online } = status;
   return (
     <div className="mt-1 text-xs text-slate-600">
-      当前生效：{active ? labels[active] : "未运行"}
+      {strings.active}
+      {active ? (strings.labels[active] ?? active) : strings.inactive}
       {active && (
         <span
           className={online ? "ml-2 text-green-700" : "ml-2 text-amber-700"}
         >
           {online
-            ? "在线"
+            ? strings.online
             : active === "remote-zlm"
-              ? "离线，正在重连"
-              : "离线"}
+              ? strings.retrying
+              : strings.offline}
         </span>
       )}
       <div className="mt-1">
-        已保存偏好：{preferred === "auto" ? "自动" : labels[preferred]}
+        {strings.preferred}
+        {preferred === "auto"
+          ? strings.auto
+          : (strings.labels[preferred] ?? preferred)}
       </div>
     </div>
   );
@@ -77,6 +148,8 @@ function useEngineSwitch() {
 
 // 引擎选择只是草稿，只有独立按钮和二次确认才能提交。
 export function MediaEnginePanel({ saving }: { saving: boolean }) {
+  const { i18n } = useTranslation();
+  const strings = i18n.resolvedLanguage?.startsWith("en") ? copy.en : copy.zh;
   const busy = useIsMutating({ mutationKey: mediaEngineKey }) > 0;
   const { data, isError, refetch } = useQuery({
     queryKey: mediaEngineKey,
@@ -85,14 +158,7 @@ export function MediaEnginePanel({ saving }: { saving: boolean }) {
     retry: false,
   });
   const change = useEngineSwitch();
-  // 只在明确可用时展示本机引擎，其余引擎保留不可用提示。
-  const visibleModes = modes.filter(
-    (mode) => mode !== "native-zlm" || data?.available?.[mode] === true,
-  );
-  const [draft, setTarget] = useState<MediaEngineMode | "">("");
-  // 轮询移除选项时同步清空草稿，避免恢复可用后自动选回。
-  const target = draft && visibleModes.includes(draft) ? draft : "";
-  if (draft !== target) setTarget(target);
+  const [target, setTarget] = useState<MediaEngineMode | "">("");
   const disabled =
     saving ||
     busy ||
@@ -105,73 +171,78 @@ export function MediaEnginePanel({ saving }: { saving: boolean }) {
   // 明确说明切换对象和中断影响，取消时不改配置。
   function confirmSwitch() {
     if (disabled || !target) return;
-    if (
-      window.confirm(
-        `立即切换到${labels[target]}？将使用已保存的配置，媒体服务会短暂中断。`,
-      )
-    )
-      change.mutate(target);
+    change.mutate(target);
   }
 
   // 仅接受当前显示的引擎，防止篡改选项提交未知值。
   function selectTarget(event: React.ChangeEvent<HTMLSelectElement>) {
     const value = event.currentTarget.value as MediaEngineMode;
-    setTarget(visibleModes.includes(value) ? value : "");
+    setTarget(modes.includes(value) ? value : "");
     change.reset();
   }
 
   return (
     <section className="mb-4 border-b border-slate-100 pb-4 text-xs">
-      <h3 className="font-semibold text-slate-800">媒体引擎</h3>
+      <h3 className="font-semibold text-slate-800">{strings.heading}</h3>
       {isError ? (
         <p role="alert">
-          无法获取引擎状态，
+          {strings.fetchError}
           <button
             type="button"
             className="text-blue-600"
             onClick={() => void refetch()}
           >
-            重新查询
+            {strings.retry}
           </button>
         </p>
       ) : data ? (
-        <EngineStatus status={data} />
+        <EngineStatus status={data} strings={strings} />
       ) : (
-        "正在查询…"
+        strings.loading
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         <select
-          aria-label="目标媒体引擎"
+          aria-label={strings.target}
           value={target}
           onChange={selectTarget}
           disabled={busy || !data || isError || isDemoMode()}
           className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2 py-2"
         >
-          <option value="">选择目标引擎</option>
-          {visibleModes.map((mode) => (
+          <option value="">{strings.select}</option>
+          {modes.map((mode) => (
             <option key={mode} value={mode} disabled={!data?.available?.[mode]}>
-              {labels[mode]}
-              {data && !data.available?.[mode] ? "（不可用）" : ""}
+              {strings.labels[mode]}
+              {data && !data.available?.[mode] ? strings.unavailable : ""}
             </option>
           ))}
         </select>
-        <button
-          type="button"
+        <Popconfirm
+          title={
+            target ? strings.confirm(strings.labels[target]) : strings.switchNow
+          }
+          description={strings.interruption}
+          okText={strings.switch}
+          cancelText={strings.cancel}
           disabled={disabled}
-          onClick={confirmSwitch}
-          className="apple-btn-capsule bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-50"
+          onConfirm={confirmSwitch}
         >
-          {busy ? "切换中…" : "立即切换"}
-        </button>
+          <button
+            type="button"
+            disabled={disabled}
+            className="apple-btn-capsule bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-50"
+          >
+            {busy ? strings.switching : strings.switchNow}
+          </button>
+        </Popconfirm>
       </div>
       {change.error && (
         <p role="alert" className="mt-2 text-red-700">
-          {failureMessage(change.error)}
+          {failureMessage(change.error, strings)}
         </p>
       )}
       {change.isSuccess && (
         <p role="status" className="mt-2 text-green-700">
-          引擎偏好已保存
+          {strings.saved}
         </p>
       )}
     </section>

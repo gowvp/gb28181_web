@@ -7,6 +7,18 @@ import type {
   MediaServer,
 } from "./state.d";
 
+export interface ReceiveAddresses {
+  lan_ips: string[];
+  public_ip?: string;
+}
+
+export async function getReceiveAddresses(initialization: boolean) {
+  const path = initialization
+    ? "/init/receive-addresses"
+    : "/media_servers/receive-addresses";
+  return (await GET<ReceiveAddresses>(path)).data;
+}
+
 export const findMediaServersKey = "findMediaServers";
 // FindMediaServers 查询流媒体服务器列表
 export async function FindMediaServers() {

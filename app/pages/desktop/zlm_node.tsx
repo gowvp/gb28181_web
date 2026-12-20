@@ -72,11 +72,7 @@ export function ZLMNode({ id, data }: NodeProps<SumNode>) {
           </button>
         </div>
       </div>
-      <img
-        src={"./assets/imgs/zlm.avif"}
-        alt="直播预览"
-        className=" object-contain "
-      />
+      <a className="nodrag nopan block py-4 text-center text-sm font-semibold hover:text-blue-600 hover:underline" href="https://github.com/gowvp/go-zlmediakit" target="_blank" rel="noreferrer">Go-ZLMediaKit</a>
 
       <footer className="bg-gray-100 -mx-5 -mb-5">
         <LabeledHandle

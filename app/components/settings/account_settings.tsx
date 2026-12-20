@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import { Popconfirm } from "antd";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import { ErrorHandle } from "~/service/config/error";
  * 消除 Antd Form.Item 的额外占位，保持视觉层级与边框表现 100% 相同。
  */
 export default function AccountSettings({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation("common");
   const navigate = useNavigate();
   const [username, setUsername] = useState(() => getUserInfo()?.username || "");
   const [oldPassword, setOldPassword] = useState("");
@@ -27,7 +29,7 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
     mutationFn: updateCredentials,
     onError: ErrorHandle,
     onSuccess: () => {
-      toastSuccess("凭据更新成功");
+      toastSuccess(t("settings_credential_ok"));
       logout();
       onClose();
       navigate("/");
@@ -36,19 +38,19 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
 
   const handleConfirmSubmit = async () => {
     if (!username.trim()) {
-      toastWarn("请输入账号");
+      toastWarn(t("settings_account_required"));
       return;
     }
     if (!oldPassword) {
-      toastWarn("请输入旧密码");
+      toastWarn(t("settings_current_required"));
       return;
     }
     if (!password) {
-      toastWarn("请输入新密码");
+      toastWarn(t("settings_new_required"));
       return;
     }
     if (password !== confirmPassword) {
-      toastWarn("两次输入的密码不一致");
+      toastWarn(t("settings_password_mismatch"));
       return;
     }
 
@@ -68,52 +70,52 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
         className="space-y-3.5"
       >
         <AppleInput
-          label="账号"
+          label={t("settings_username")}
           required
           value={username}
           onChange={(val) => setUsername(val)}
-          placeholder="请输入新账号"
+          placeholder={t("settings_username_new")}
         />
 
         <AppleInput
-          label="旧密码"
+          label={t("settings_password_current")}
           type="password"
           required
           fontMono={false}
           value={oldPassword}
           onChange={(val) => setOldPassword(val)}
-          placeholder="请输入当前密码"
+          placeholder={t("settings_current_placeholder")}
           allowTogglePassword
         />
 
         <AppleInput
-          label="新密码"
+          label={t("settings_password_new")}
           type="password"
           required
           fontMono={false}
           value={password}
           onChange={(val) => setPassword(val)}
-          placeholder="请输入新密码"
+          placeholder={t("settings_new_required")}
           allowTogglePassword
         />
 
         <AppleInput
-          label="确认密码"
+          label={t("settings_password_confirm")}
           type="password"
           required
           fontMono={false}
           value={confirmPassword}
           onChange={(val) => setConfirmPassword(val)}
-          placeholder="请再次输入密码"
+          placeholder={t("settings_password_repeat")}
           allowTogglePassword
         />
 
         <div className="pt-2">
           <Popconfirm
-            title="确认修改"
-            description="修改账户信息后将自动退出登录，需要使用新凭据重新登录。"
-            okText="确认"
-            cancelText="取消"
+            title={t("settings_confirm_update")}
+            description={t("settings_confirm_relogin")}
+            okText={t("confirm")}
+            cancelText={t("cancel")}
             onConfirm={handleConfirmSubmit}
           >
             <button
@@ -121,7 +123,7 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
               disabled={isPending}
               className="apple-btn-capsule px-5 py-2 bg-slate-900 hover:bg-black text-white text-xs font-semibold shadow-2xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
             >
-              {isPending ? "保存中..." : "保存"}
+              {isPending ? t("settings_saving") : t("save")}
             </button>
           </Popconfirm>
         </div>

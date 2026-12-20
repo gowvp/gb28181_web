@@ -399,6 +399,11 @@ function formHarness(implementation, info = setupInfo()) {
     successes = [],
     conflicts = [];
   const app = load("../app/pages/login/initialize.tsx", {
+    "~/components/settings/receive_address_input": {
+      __esModule: true,
+      default: "receive-address-input",
+      receiveAddressRules: (message) => [{ required: true, whitespace: true, message }],
+    },
     "~/service/api/user/user": {
       initialize: async (data) => {
         calls.push(data);
@@ -473,17 +478,23 @@ test("接入信息按单列排列，隐藏派生国标域与重启提示", () =>
   assert.deepEqual(
     Array.from(fields, (n) => n.props.label),
     [
-      "SIP 服务地址",
+      "国标收流 IP",
       "国标 ID",
       "SIP 监听端口（TCP / UDP）",
       "SIP 注册密码",
-      "国标收流 IP",
+      "SIP 服务地址",
     ],
   );
   assert.equal(
     find(connection, (n) => n.props?.label === "国标域"),
     null,
   );
+  for (const field of [fields[0], fields[4]]) {
+    assert.equal(field.props.children.type, "receive-address-input");
+    assert.equal(field.props.children.props.initialization, true);
+  }
+  assert.equal(fields[0].props.rules[0].required, true);
+  assert.equal(fields[4].props.rules, undefined);
   const listener = fields[2].props.children;
   assert.equal(listener.props.value, setupInfo().sip.port);
   assert.equal(listener.props.readOnly, true);
@@ -637,7 +648,7 @@ test("端口页使用接口端口并提示按compose映射放行，不显示仅�
     assert.match(text(table), new RegExp(String(web)));
     assert.match(text(table), new RegExp(String(sip)));
     assert.match(text(table), /TCP \/ UDP/);
-    assert.match(text(tree), /请根据实际 docker compose 映射端口配置安全组/);
+    assert.match(text(tree), /Docker 用户请根据实际 compose 映射端口配置安全组/);
     assert.doesNotMatch(text(tree), /仅供核对/);
     assert.doesNotMatch(
       text(table),
@@ -688,7 +699,7 @@ test("四步流转，账号最后填写，中间步骤不提交，返回保留�
   assert.equal(heading(h), "GB/T 28181");
   assert.equal(h.app.form.values.sip_password, "sip");
   await h.account();
-  assert.equal(heading(h), "账号密码");
+  assert.equal(heading(h), "登录账号");
   await h.submit(credentials);
   assert.equal(h.calls.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(h.calls[0])), {
@@ -752,7 +763,7 @@ test("提交失败留在账号步骤并允许返回修改，重复初始化请�
     assert.equal(h.successes.length, 0);
     assert.equal(h.conflicts.length, initialized ? 1 : 0);
     if (!initialized) {
-      assert.equal(heading(h), "账号密码");
+      assert.equal(heading(h), "登录账号");
       assert.equal(h.app.form.values.password, "chosen");
       assert.ok(find(h.render(), (n) => n.props?.role === "alert"));
       await h.back();

@@ -37,11 +37,7 @@ export function GoWVPNode({ id }: NodeProps<SumNode>) {
 
   return (
     <BaseNode className="w-52">
-      <img
-        src={"./assets/imgs/logo.avif"}
-        alt="直播预览"
-        className=" object-contain "
-      />
+      <a className="nodrag nopan" href="https://github.com/gowvp/owl" target="_blank" rel="noreferrer"><img src="./assets/imgs/logo.avif" alt="Owl GitHub" /></a>
 
       <footer className="bg-gray-100 -mx-5 -mb-5">
         <LabeledHandle

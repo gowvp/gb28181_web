@@ -2,6 +2,9 @@ import { Form, Input } from "antd";
 import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import ReceiveAddressInput, {
+  receiveAddressRules,
+} from "~/components/settings/receive_address_input";
 import { isDemoMode } from "~/components/settings/general_settings";
 import { EditSheet, type PFormProps } from "~/components/xui/edit-sheet";
 import { toastWarn } from "~/components/xui/toast";
@@ -138,12 +141,11 @@ export function EditForm({ onAddSuccess, onEditSuccess, ref }: PFormProps) {
       <Form.Item
         label={t("gb_receive_address")}
         name="sdp_ip"
-        rules={[
-          { required: true, message: t("input_required") },
-          { min: 2, max: 20, message: t("address_length") },
-        ]}
+        rules={receiveAddressRules(t("input_required"))}
       >
-        <Input placeholder={t("input_gb_address", "请输入 IP 或 域名")} />
+        <ReceiveAddressInput
+          placeholder={t("input_gb_address", "选择或输入 IP / 域名")}
+        />
       </Form.Item>
 
       <AdvancedOptions

@@ -19,7 +19,6 @@ const status = {
   available: {
     "remote-zlm": true,
     "go-zlm": true,
-    "native-zlm": false,
     lal: true,
   },
 };
@@ -48,7 +47,7 @@ function load(path, mocks, window = {}) {
 }
 
 // 用真实查询缓存和观察器执行请求，确保失败回读不会重发 PUT。
-async function panel(failure, busy = false) {
+async function panel(failure, busy = false, lang = "zh") {
   const requests = [];
   const api = load("service/api/media/media.ts", {
     "~/service/config/http": {
@@ -84,19 +83,12 @@ async function panel(failure, busy = false) {
   let target = "",
     mutation,
     pending;
-  const prompts = [];
-  const window = {
-    approved: false,
-    // 分开模拟取消和确认。
-    confirm(message) {
-      prompts.push(message);
-      return window.approved;
-    },
-  };
   const { MediaEnginePanel } = load(
     "components/settings/media_engine_panel.tsx",
     {
       "~/service/api/media/media": api,
+      "react-i18next": { useTranslation: () => ({ i18n: { resolvedLanguage: lang } }) },
+      antd: { Popconfirm: ({ children }) => children },
       "./general_settings": { isDemoMode: () => false },
       // 只保存目标选择，允许测试逐步重绘组件。
       react: {
@@ -116,6 +108,7 @@ async function panel(failure, busy = false) {
           mutation ??= new MutationObserver(client, options);
           return {
             ...mutation.getCurrentResult(),
+            reset: () => mutation.reset(),
             mutate(mode) {
               pending = mutation.mutate(mode);
             },
@@ -123,7 +116,6 @@ async function panel(failure, busy = false) {
         },
       },
     },
-    window,
   );
   // 读取实际渲染的选择器和按钮，验证它们与请求的关联。
   function render() {
@@ -131,20 +123,19 @@ async function panel(failure, busy = false) {
     const [select, button] = tree.props.children[2].props.children;
     return {
       select: select.props,
-      button: button.props,
+      button: button.props.children.props,
+      confirmation: button.props,
       html: renderToStaticMarkup(tree),
     };
   }
   // 通过组件事件选择引擎，选择本身不应发请求。
   function choose(value) {
     render().select.onChange({ currentTarget: { value } });
-    return render().button;
+    return render().confirmation;
   }
   return {
     api,
     requests,
-    prompts,
-    window,
     choose,
     render,
     // 模拟轮询更新，保留用户已选的草稿。
@@ -164,31 +155,8 @@ test("offline remote remains selectable, invalid and unavailable targets cannot 
   for (const mode of ["native-zlm", "unknown", ""]) {
     const button = ui.choose(mode);
     assert.equal(button.disabled, true);
-    button.onClick();
+    button.onConfirm();
   }
-  assert.equal(ui.prompts.length, 0);
-  assert.deepEqual(ui.requests, [["GET", "/media_engine"]]);
-});
-
-// 原生引擎消失时清空草稿，恢复可用也要重新选择。
-test("native requires explicit availability and never restores a stale selection", async () => {
-  const ui = await panel();
-  const available = { ...status.available, "native-zlm": true, lal: false };
-  for (const native of [false, undefined]) {
-    ui.refresh(available);
-    assert.equal(ui.render().select.value, "");
-    assert.match(ui.render().html, /本机 MediaServer/);
-    assert.match(ui.render().html, /Lalmax Pro（不可用）/);
-    assert.equal(ui.choose("lal").disabled, true);
-    assert.equal(ui.choose("native-zlm").disabled, false);
-    ui.refresh({ ...available, "native-zlm": native });
-    const view = ui.render();
-    assert.doesNotMatch(view.html, /native-zlm|本机 MediaServer/);
-    assert.equal(view.select.value, "");
-    assert.equal(view.button.disabled, true);
-    view.button.onClick();
-  }
-  assert.equal(ui.prompts.length, 0);
   assert.deepEqual(ui.requests, [["GET", "/media_engine"]]);
 });
 
@@ -196,12 +164,11 @@ test("native requires explicit availability and never restores a stale selection
 test("cancel, then explicitly confirm a switch", async () => {
   const ui = await panel();
   const button = ui.choose("go-zlm");
-  assert.equal(button.type, "button");
-  button.onClick();
-  assert.match(ui.prompts[0], /Go-ZLM.*短暂中断/);
+  assert.equal(button.children.props.type, "button");
+  assert.match(button.title, /Go-ZLM/);
+  assert.match(button.description, /短暂中断/);
   assert.equal(ui.requests.length, 1);
-  ui.window.approved = true;
-  button.onClick();
+  button.onConfirm();
   await ui.result();
   assert.deepEqual(ui.requests.slice(1), [
     ["PUT", "/media_engine", { mode: "go-zlm", confirm: true }],
@@ -217,8 +184,7 @@ for (const failure of [
 ]) {
   test(`refresh after ${failure.message ?? "rollback"}`, async () => {
     const ui = await panel(failure);
-    ui.window.approved = true;
-    ui.choose("lal").onClick();
+    ui.choose("go-zlm").onConfirm();
     await assert.rejects(ui.result());
     assert.deepEqual(
       ui.requests.map(([method]) => method),
@@ -235,11 +201,19 @@ for (const failure of [
 // 切换中禁止重复提交，普通配置和默认项仅使用原接口。
 test("pending switch is locked and settings writes stay separate", async () => {
   const ui = await panel(null, true);
-  assert.equal(ui.choose("lal").disabled, true);
+  assert.equal(ui.choose("go-zlm").disabled, true);
   await ui.api.EditMediaServer("local", { sdp_ip: "192.0.2.1" });
   await ui.api.EditMediaServer("local", { default: true });
   assert.deepEqual(ui.requests.slice(1), [
     ["PUT", "/media_servers/local", { sdp_ip: "192.0.2.1" }],
     ["PUT", "/media_servers/local", { default: true }],
   ]);
+});
+
+test("engine choices and confirmation use English when selected", async () => {
+  const ui = await panel(null, false, "en");
+  assert.match(ui.render().html, /Media engine.*Remote ZLM.*Built-in Go-ZLM.*StreamSvr/);
+  const prompt = ui.choose("go-zlm");
+  assert.equal(prompt.title, "Switch to Built-in Go-ZLM now?");
+  assert.equal(prompt.cancelText, "Cancel");
 });
