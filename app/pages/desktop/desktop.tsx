@@ -92,11 +92,6 @@ const SimpleNode = ({ data }: { data: any }) => {
 const ZLMNode = ({ data }: { data: any }) => {
   const { openSettings } = useSettings();
   const { t } = useTranslation("desktop");
-  const mediaType = data.item?.type || "zlm";
-  const mediaImage =
-    mediaType === "zlm"
-      ? "./assets/imgs/zlm.avif"
-      : "./assets/imgs/lalmax.avif";
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4 w-52 relative">
@@ -139,12 +134,11 @@ const ZLMNode = ({ data }: { data: any }) => {
           </Tooltip>
         </div>
 
-        <div className="flex justify-center mb-4">
-          <img
-            src={mediaImage}
-            alt={mediaType === "zlm" ? "ZLM" : "Lalmax"}
-            className="w-16 h-16 object-contain"
-          />
+        <div className="flex justify-center px-5 pt-3 mb-4">
+          <a className="nodrag nopan whitespace-nowrap text-sm font-semibold text-slate-800 hover:text-blue-600 hover:underline"
+            href="https://github.com/gowvp/go-zlmediakit" target="_blank" rel="noreferrer">
+            Go-ZLMediaKit
+          </a>
         </div>
 
         <div className="space-y-3">
@@ -226,7 +220,7 @@ const GoWVPNode = ({ data }: { data: { version?: string } }) => {
       <div className="relative">
         {/* 右上角设置按钮，与 ZLM 节点位置一致 */}
         <div className="absolute top-1 right-1">
-          <Tooltip title="设置">
+          <Tooltip title={t("common:settings")}>
             <button
               type="button"
               onClick={() => openSettings()}
@@ -239,11 +233,9 @@ const GoWVPNode = ({ data }: { data: { version?: string } }) => {
 
       <div className="flex flex-col items-center">
         <div className="flex justify-center relative">
-          <img
-            src={"./assets/imgs/logo.avif"}
-            alt="GoWVP"
-            className="w-24 object-contain"
-          />
+          <a className="nodrag nopan" href="https://github.com/gowvp/owl" target="_blank" rel="noreferrer">
+            <img src="./assets/imgs/logo.avif" alt="Owl GitHub" className="w-24 object-contain" />
+          </a>
           {data.version && (
             <span className="absolute -bottom-1 -right-2 text-[10px] text-gray-400 font-mono">
               {data.version}
@@ -681,10 +673,11 @@ function DesktopFab({ i18n, forceOpen, onOpenChange }: {
       const next = i18n.language === "zh" ? "en" : "zh";
       i18n.changeLanguage(next);
     }},
-    { icon: Settings, label: "设置", action: () => { openSettings(); }, tourId: "" },
-    { icon: Github, label: "Github", action: () => window.open("https://github.com/gowvp/gb28181"), tourId: "" },
+    { icon: Settings, label: t("settings"), action: () => { openSettings(); }, tourId: "" },
+    { icon: Github, label: "Github", action: () => window.open("https://github.com/gowvp/owl"), tourId: "" },
     { icon: Sparkles, label: "Gitee", action: () => window.open("https://gitee.com/gowvp/gb28181"), tourId: "" },
     { icon: TerminalSquare, label: t("developer"), action: () => navigate("/developer"), tourId: "" },
+    { icon: TerminalSquare, label: t("simulator"), action: () => navigate("/developer/simulator"), tourId: "" },
   ];
 
   /**

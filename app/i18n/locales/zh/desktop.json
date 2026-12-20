@@ -145,5 +145,6 @@
   "floor_plan_save_success": "布局已保存到服务器",
   "floor_plan_save_failed": "保存布局失败，请重试",
   "floor_plan_load_server_failed": "从服务器加载布局失败，已使用本地缓存",
-  "developer": "开发者选项"
+  "developer": "开发者选项",
+  "simulator": "国标模拟器"
 }

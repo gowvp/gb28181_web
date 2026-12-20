@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Tag, Button as AntdButton } from "antd";
 import type { TableProps } from "antd";
-import { Button } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
 import dayjs from "dayjs";
 import { Card, CardContent } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -244,27 +244,32 @@ export default function DeveloperView() {
             {t("developer_title")}
           </span>
         </div>
-        <div className="text-[13px] leading-6 text-slate-500">
-          {t("developer_intro")}
-        </div>
 
-        {/* 文档卡片 */}
         <Card>
-          <div className="flex items-center justify-between gap-2 p-4 pb-2">
+          <div className="flex items-center justify-between gap-2 p-4">
             <span className="text-[15px] font-semibold text-slate-700">
               {t("developer_docs_title")}
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate("/api-docs")}
+            <a
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              href="https://s.apifox.cn/7b67c918-5f72-4f64-b71d-0593d7427b93"
+              target="_blank"
+              rel="noreferrer"
             >
               {t("developer_docs_open")}
+            </a>
+          </div>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between gap-2 p-4">
+            <span className="text-[15px] font-semibold text-slate-700">
+              {i18n.language.startsWith("zh") ? "国标设备模拟器" : "GB28181 device simulator"}
+            </span>
+            <Button variant="outline" size="sm" onClick={() => navigate("/developer/simulator")}>
+              {i18n.language.startsWith("zh") ? "打开模拟器" : "Open simulator"}
             </Button>
           </div>
-          <CardContent className="px-4 pb-4 text-[12.5px] text-slate-500">
-            {t("developer_docs_desc")}
-          </CardContent>
         </Card>
 
         {/* 令牌管理 */}

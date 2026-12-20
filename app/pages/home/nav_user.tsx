@@ -94,6 +94,10 @@ export function NavUser({
                 <TerminalSquare />
                 {t("developer")}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("/developer/simulator")}>
+                <TerminalSquare />
+                {t("simulator")}
+              </DropdownMenuItem>
             </DropdownMenuGroup>
 
             <DropdownMenuSeparator />

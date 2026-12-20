@@ -199,7 +199,7 @@ function TopMenuUser({
           <DropdownMenuGroup>
             <DropdownMenuItem onClick={() => openSettings()}>
               <Settings className="mr-2 h-4 w-4" />
-              设置
+              {t("settings")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuGroup>
@@ -220,6 +220,10 @@ function TopMenuUser({
             <DropdownMenuItem onClick={() => navigate("/developer")}>
               <TerminalSquare className="mr-2 h-4 w-4" />
               {t("developer")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate("/developer/simulator")}>
+              <TerminalSquare className="mr-2 h-4 w-4" />
+              {t("simulator")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
