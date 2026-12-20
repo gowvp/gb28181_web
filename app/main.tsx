@@ -116,6 +116,8 @@ const router = createBrowserRouter(
       element: <RootLayout />,
       children: [
         { path: "/", element: <LoginView /> },
+        // Docker 后端和旧书签会直接打开 /web/index.html。
+        { path: "index.html", element: <LoginView /> },
         { path: "desktop", element: <DesktopView /> },
         {
           element: <HomeLayout />,
