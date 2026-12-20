@@ -1,3 +1,4 @@
+import { AlarmRefreshButton } from "./alarm-refresh-button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Alert, DatePicker, Modal, Spin } from "antd";
 import { Masonry } from "antd";
@@ -177,6 +178,7 @@ function AiAlertsView() {
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    isRefetching,
     refetch,
   } = useInfiniteQuery({
     queryKey: [findEventsKey, queryParams],
@@ -418,16 +420,7 @@ function AiAlertsView() {
           ]}
         />
 
-        {/* 刷新按钮 */}
-        <GlassButton
-          onClick={() => refetch()}
-          title={t("refresh")}
-          className="w-8 h-8 !px-0 shrink-0"
-        >
-          <RefreshCw
-            className={cn("w-3.5 h-3.5", isLoading && "animate-spin")}
-          />
-        </GlassButton>
+        <AlarmRefreshButton fetching={isRefetching} onRefresh={refetch} />
       </div>
 
       {/* 瀑布流内容区 */}

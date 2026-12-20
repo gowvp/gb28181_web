@@ -8,13 +8,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { RefreshCcw } from "lucide-react";
+import { AlarmRefreshButton } from "./alarm-refresh-button";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "~/components/ui/badge";
-import { GlassButton } from "~/components/ui/glass-button";
 import { formatDate } from "~/components/util/date";
-import { cn } from "~/lib/utils";
 import { FindDevices, findDevicesKey } from "~/service/api/device/device";
 import { FindGBAlarms, findGBAlarmsKey } from "~/service/api/gbalarm/gbalarm";
 import type { GBAlarm } from "~/service/api/gbalarm/state";
@@ -103,7 +101,7 @@ export default function GbAlarmsView() {
     return map;
   }, [devices]);
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: [
       findGBAlarmsKey,
       page,
@@ -259,10 +257,7 @@ export default function GbAlarmsView() {
           }}
         />
 
-        <GlassButton onClick={() => refetch()}>
-          <RefreshCcw className={cn("w-3.5 h-3.5", isFetching && "animate-spin")} />
-          {t("refresh")}
-        </GlassButton>
+        <AlarmRefreshButton fetching={isRefetching} onRefresh={refetch} />
       </div>
 
       <Table<GBAlarm>
