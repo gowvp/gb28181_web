@@ -205,7 +205,7 @@ export const API_CATEGORIES: ApiCategory[] = [
     key: "config",
     name: { zh: "配置", en: "Config" },
     endpoints: [
-      { method: "GET", path: "/configs/info", desc: { zh: "平台配置信息", en: "Platform config info" } },
+      { method: "GET", path: "/configs/info", desc: { zh: "平台配置与运行环境的 AI 分析支持状态", en: "Platform config and AI analysis support" } },
       { method: "PUT", path: "/configs/info/sip", desc: { zh: "修改 SIP 配置", en: "Update SIP config" } },
     ],
   },

@@ -1,6 +1,7 @@
 export type GetConfigInfoResponse = {
   sip: Sip;
-  //   [property: string]: any;
+  /** 运行环境支持 AI 分析，不表示分析进程已经就绪。旧服务端可能没有该字段。 */
+  ai_analysis_supported?: boolean;
 };
 
 export type Sip = {

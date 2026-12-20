@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { DatePicker, Modal, Spin } from "antd";
+import { Alert, DatePicker, Modal, Spin } from "antd";
 import { Masonry } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
@@ -19,6 +19,7 @@ import {
 } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
 import { FindChannels, findChannelsKey } from "~/service/api/channel/channel";
+import { GetConfigInfo, getConfigInfoKey } from "~/service/api/config/config";
 import {
   FindEvents,
   GetEventImageUrl,
@@ -49,10 +50,57 @@ export default function AlertsView() {
         />
       </div>
       <div className="flex-1 min-h-0 flex flex-col">
-        {tab === "ai" ? <AiAlertsView /> : <GbAlarmsView />}
+        {tab === "ai" ? <AiAlertsEntry /> : <GbAlarmsView />}
       </div>
     </div>
   );
+}
+
+function AiAlertsEntry() {
+  const { t } = useTranslation("common");
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: [getConfigInfoKey],
+    queryFn: GetConfigInfo,
+  });
+
+  if (isPending) {
+    return <div className="p-6"><Spin /></div>;
+  }
+  if (isError) {
+    return (
+      <div className="p-6">
+        <Alert
+          type="error"
+          showIcon
+          title={t("ai_alerts_status_error")}
+          action={<GlassButton onClick={() => void refetch()}>{t("ai_alerts_retry")}</GlassButton>}
+        />
+      </div>
+    );
+  }
+  if (data?.data?.ai_analysis_supported === false) {
+    return (
+      <div className="px-4 pt-4 sm:px-6">
+        <Alert
+          type="warning"
+          showIcon
+          title={t("ai_alerts_docker_required")}
+          description={
+            <a
+              href="https://github.com/gowvp/owl/blob/main/docker-compose.yml"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              {t("ai_alerts_docker_compose")}
+            </a>
+          }
+        />
+      </div>
+    );
+  }
+
+  return <AiAlertsView />;
 }
 
 function AiAlertsView() {
