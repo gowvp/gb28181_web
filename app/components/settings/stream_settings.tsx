@@ -1,17 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Form, Input, Spin } from "antd";
 import { ChevronDown } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CapsuleRadio } from "~/components/xui/capsule_radio";
 import { isDemoMode } from "~/components/settings/general_settings";
 import { toastSuccess, toastWarn } from "~/components/xui/toast";
 import {
   EditMediaServer,
   FindMediaServers,
   findMediaServersKey,
+  mediaEngineKey,
 } from "~/service/api/media/media";
 import { ErrorHandle } from "~/service/config/error";
+import { MediaEnginePanel } from "./media_engine_panel";
 
 interface AdvancedStreamOptionsProps {
   show: boolean;
@@ -45,28 +46,6 @@ function AdvancedStreamOptions({
         </button>
       </div>
       <div style={{ display: show ? "block" : "none" }}>
-        <div className="flex items-center justify-between pb-3 mb-1 border-b border-slate-100">
-          <div>
-            <div className="text-xs font-semibold text-slate-800">{t("media_type")}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              {t("media_type_desc")}
-            </div>
-          </div>
-          <Form.Item
-            name="type"
-            initialValue="zlm"
-            rules={[{ required: true, message: t("input_required") }]}
-            className="!mb-0"
-          >
-            <CapsuleRadio
-              options={[
-                { label: "ZLM", value: "zlm", fontMono: true },
-                { label: "Lalmax", value: "lalmax", fontMono: true },
-              ]}
-            />
-          </Form.Item>
-        </div>
-
         <Form.Item
           label={<span className="text-xs font-semibold text-slate-700">ZLM IP</span>}
           name="ip"
@@ -133,10 +112,11 @@ function useStreamSettingsMutation(onSuccessCallback?: () => void) {
 
 /**
  * 收流配置面板
- * 应用统一的 Apple 质感输入框、CapsuleRadio 胶囊单选及药丸按钮。
+ * 引擎切换独立于配置表单，避免保存地址时触发中断。
  */
 export default function StreamSettings() {
   const { t } = useTranslation("common");
+  const switching = useIsMutating({ mutationKey: mediaEngineKey }) > 0;
   const [form] = Form.useForm();
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -156,14 +136,16 @@ export default function StreamSettings() {
   const { mutateAsync: saveStreamSettings, isPending } =
     useStreamSettingsMutation();
 
+  // 切换时也拦截回车提交，避免两个写请求并发。
   const handleFinish = async (values: any) => {
-    await saveStreamSettings(values);
+    if (!switching) await saveStreamSettings(values);
   };
 
+  // 地址校验失败时展开隐藏字段，便于用户修正。
   const handleFinishFailed = (errorInfo: any) => {
     const hasAdvancedError = errorInfo?.errorFields?.some((item: any) =>
       item.name?.some(
-        (name: string) => name === "ip" || name === "hook_ip" || name === "type",
+        (name: string) => name === "ip" || name === "hook_ip",
       ),
     );
     if (hasAdvancedError) {
@@ -181,6 +163,7 @@ export default function StreamSettings() {
 
   return (
     <div>
+      <MediaEnginePanel saving={isPending} />
       <Form
         form={form}
         layout="vertical"
@@ -230,7 +213,7 @@ export default function StreamSettings() {
         <div className="pt-2">
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || switching}
             className="apple-btn-capsule px-5 py-2 bg-slate-900 hover:bg-black text-white text-xs font-semibold shadow-2xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
           >
             {isPending ? "保存中..." : "保存"}

@@ -43,3 +43,12 @@ export type Ports = {
   ws_flvs: number;
   [property: string]: any;
 };
+
+export type MediaEngineMode = "remote-zlm" | "go-zlm" | "native-zlm" | "lal";
+
+export type MediaEngineStatus = {
+  preferred: MediaEngineMode | "auto";
+  active: MediaEngineMode | "";
+  online: boolean;
+  available: Record<MediaEngineMode, boolean>;
+};

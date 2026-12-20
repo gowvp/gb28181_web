@@ -1,8 +1,7 @@
 import { Form, Input } from "antd";
 import { ChevronDown } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CapsuleRadio } from "~/components/xui/capsule_radio";
 import { isDemoMode } from "~/components/settings/general_settings";
 import { EditSheet, type PFormProps } from "~/components/xui/edit-sheet";
 import { toastWarn } from "~/components/xui/toast";
@@ -98,6 +97,7 @@ export function EditForm({ onAddSuccess, onEditSuccess, ref }: PFormProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const mutation = useMemo(() => createMediaMutation(), []);
 
+  // 地址校验失败时展开隐藏字段，便于用户修正。
   const handleFinishFailed = (errorInfo: any) => {
     const hasError = errorInfo?.errorFields?.some((item: any) =>
       item.name?.some((name: string) => name === "ip" || name === "hook_ip"),
@@ -122,28 +122,6 @@ export function EditForm({ onAddSuccess, onEditSuccess, ref }: PFormProps) {
       <Form.Item name="id" hidden>
         <Input />
       </Form.Item>
-
-      <div className="flex items-center justify-between py-3 mb-2">
-        <div>
-          <div className="text-sm font-medium text-gray-900">{t("media_type")}</div>
-          <div className="text-xs text-gray-500 mt-0.5">
-            {t("media_type_desc")}
-          </div>
-        </div>
-        <Form.Item
-          name="type"
-          initialValue="zlm"
-          rules={[{ required: true, message: t("input_required") }]}
-          className="!mb-0"
-        >
-          <CapsuleRadio
-            options={[
-              { label: "ZLM", value: "zlm", fontMono: true },
-              { label: "Lalmax", value: "lalmax", fontMono: true },
-            ]}
-          />
-        </Form.Item>
-      </div>
 
       <Form.Item
         label={t("api_secret")}
