@@ -74,6 +74,14 @@ function useDocumentTitleSync() {
   }, []);
 }
 
+// Inputs keep a visible focus indicator without inheriting the black button theme.
+const fieldFocusColor = "#3b6db4";
+const fieldFocusHalo = "rgba(59, 109, 180, 0.22)";
+const fieldFocus = {
+  activeBorderColor: fieldFocusColor,
+  activeShadow: `0 0 0 1px ${fieldFocusHalo}`,
+};
+
 // 根布局：提供全局 Provider 上下文
 function RootLayout() {
   useDocumentTitleSync();
@@ -84,6 +92,16 @@ function RootLayout() {
           theme={{
             token: {
               colorPrimary: "#000",
+            },
+            components: {
+              Input: fieldFocus,
+              InputNumber: fieldFocus,
+              DatePicker: fieldFocus,
+              Select: {
+                activeBorderColor: fieldFocusColor,
+                activeOutlineColor: fieldFocusHalo,
+                controlOutlineWidth: 1,
+              },
             },
           }}
         >
