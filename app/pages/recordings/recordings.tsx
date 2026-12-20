@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
-import { Cctv, Monitor, Video } from "lucide-react";
+import { Cctv, Monitor, Search, Video } from "lucide-react";
 import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -27,7 +27,7 @@ export default function RecordingsView() {
   const navigate = useNavigate();
 
   // 查询通道树数据
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isSuccess } = useQuery({
     queryKey: [findDevicesChannelsKey],
     queryFn: () => FindDevicesChannels({ page: 1, size: 100 }),
     refetchInterval: 10000,
@@ -66,6 +66,11 @@ export default function RecordingsView() {
               .map((_, index) => (
                 <DeviceCardSkeleton key={index} />
               ))}
+          </div>
+        ) : isSuccess && !data?.data.items?.length ? (
+          <div className="flex flex-col items-center px-5 py-[60px] text-sm text-gray-400">
+            <Search className="mb-3 h-8 w-8 opacity-40" aria-hidden="true" />
+            <span>{t("no_devices_found")}</span>
           </div>
         ) : (
           <div className="space-y-3">

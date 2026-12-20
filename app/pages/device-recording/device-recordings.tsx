@@ -72,7 +72,7 @@ export default function DeviceRecordingsView() {
         ) : devices.length === 0 ? (
           <EmptyState
             icon={<Film className="h-10 w-10 text-gray-300" />}
-            title={t("no_gb28181_device")}
+            title={t(data?.data?.items?.length ? "no_gb28181_device" : "no_devices_found")}
             desc={t("device_recordings_need_gb")}
           />
         ) : (
