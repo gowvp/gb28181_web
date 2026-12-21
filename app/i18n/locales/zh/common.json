@@ -434,7 +434,6 @@
   "token_revoke_confirm": "确认作废吗?",
   "token_cancel": "取消",
   "token_confirm": "确认",
-  "settings_subtitle": "管理系统核心参数与服务偏好配置",
   "settings_account": "账户设置",
   "settings_stream": "收流配置",
   "settings_general": "基础配置",

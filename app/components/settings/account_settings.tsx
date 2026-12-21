@@ -64,6 +64,7 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
   return (
     <div className="max-w-[340px]">
       <form
+        autoComplete="off"
         onSubmit={(e) => {
           e.preventDefault();
         }}
@@ -72,6 +73,7 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
         <AppleInput
           label={t("settings_username")}
           required
+          autoComplete="off"
           value={username}
           onChange={(val) => setUsername(val)}
           placeholder={t("settings_username_new")}
@@ -82,6 +84,7 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
           type="password"
           required
           fontMono={false}
+          autoComplete="new-password"
           value={oldPassword}
           onChange={(val) => setOldPassword(val)}
           placeholder={t("settings_current_placeholder")}
@@ -93,6 +96,7 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
           type="password"
           required
           fontMono={false}
+          autoComplete="new-password"
           value={password}
           onChange={(val) => setPassword(val)}
           placeholder={t("settings_new_required")}
@@ -104,6 +108,7 @@ export default function AccountSettings({ onClose }: { onClose: () => void }) {
           type="password"
           required
           fontMono={false}
+          autoComplete="new-password"
           value={confirmPassword}
           onChange={(val) => setConfirmPassword(val)}
           placeholder={t("settings_password_repeat")}

@@ -168,6 +168,7 @@ export default function StreamSettings() {
       <MediaEnginePanel saving={isPending} />
       <Form
         form={form}
+        autoComplete="off"
         layout="vertical"
         className="[&_.ant-form-item]:mb-3.5 max-w-lg"
         onFinish={handleFinish}
@@ -195,6 +196,7 @@ export default function StreamSettings() {
           tooltip={t("api_secret_desc")}
         >
           <Input.Password
+            autoComplete="new-password"
             placeholder={t("input_api_secret")}
             className="!w-full !px-3 !py-2 !text-xs !bg-white !border-slate-200 !rounded-xl focus-within:!ring-2 focus-within:!ring-slate-900/10 focus-within:!border-slate-300 font-mono transition-all"
           />

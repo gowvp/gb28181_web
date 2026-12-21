@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Switch } from "antd";
+import { Segmented, Switch } from "antd";
 import {
   GetMetadata,
   getMetadataKey,
@@ -64,7 +64,8 @@ export function isDemoMode(): boolean {
  * localStorage 是同设备快速读取缓存，登录时从 metadata 同步到 localStorage。
  */
 export default function GeneralSettings() {
-  const { t } = useTranslation("common");
+  const { t, i18n } = useTranslation("common");
+  const language = i18n.resolvedLanguage?.startsWith("zh") ? "zh" : "en";
   const queryClient = useQueryClient();
 
   const { data } = useQuery({
@@ -90,6 +91,20 @@ export default function GeneralSettings() {
   return (
     <div>
       <h3 className="text-base font-medium mb-4">{t("settings_general")}</h3>
+      <div className="flex items-center justify-between gap-3 py-3">
+        <div className="text-sm font-medium text-gray-900">{t("language")}</div>
+        <Segmented
+          aria-label={t("language")}
+          name="settings-language"
+          size="small"
+          value={language}
+          options={[
+            { label: "简体中文", value: "zh" },
+            { label: "English", value: "en" },
+          ]}
+          onChange={(value) => void i18n.changeLanguage(value)}
+        />
+      </div>
       <div className="flex items-center justify-between py-3">
         <div>
           <div className="text-sm font-medium text-gray-900">{t("settings_blur")}</div>

@@ -102,6 +102,7 @@ export default function ReceiveAddressInput({
       }
     >
       <Input
+        autoComplete="off"
         maxLength={253}
         suffix={<ChevronDown aria-hidden className="h-4 w-4 text-slate-400" />}
       />

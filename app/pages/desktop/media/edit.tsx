@@ -135,7 +135,7 @@ export function EditForm({ onAddSuccess, onEditSuccess, ref }: PFormProps) {
         ]}
         tooltip={t("api_secret_desc")}
       >
-        <Input placeholder={t("input_api_secret")} />
+        <Input.Password autoComplete="new-password" placeholder={t("input_api_secret")} />
       </Form.Item>
 
       <Form.Item

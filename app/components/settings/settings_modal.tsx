@@ -44,7 +44,6 @@ export default function SettingsModal({
       open={open}
       onClose={onClose}
       title={t("settings")}
-      subtitle={t("settings_subtitle")}
       icon={<Settings className="w-4 h-4" />}
       maxWidth="max-w-[660px]"
     >
