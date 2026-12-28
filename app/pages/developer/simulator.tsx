@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ConfigProvider, Form, Input, Modal, Popconfirm, Select } from "antd";
+import { ConfigProvider, Form, Input, Modal, Popconfirm, Radio as AntRadio, Select } from "antd";
 import {
   Check,
   Layers3,
@@ -58,6 +58,13 @@ function message(err: unknown) {
 const simulatorTheme = {
   components: {
     Form: { itemMarginBottom: 12 },
+    Radio: {
+      buttonSolidCheckedBg: "hsl(var(--foreground))",
+      buttonSolidCheckedHoverBg: "hsl(var(--foreground))",
+      buttonSolidCheckedActiveBg: "hsl(var(--foreground))",
+      buttonSolidCheckedColor: "hsl(var(--background))",
+      buttonColor: "hsl(var(--foreground))",
+    },
     Select: {
       optionSelectedBg: "hsl(var(--secondary))",
       optionActiveBg: "hsl(var(--muted))",
@@ -278,20 +285,22 @@ export default function SimulatorView() {
                   "Change while stopped; affects SIP signaling only.",
                 )}
               >
-                <Select<SIPTransport>
+                <AntRadio.Group
                   id="simulator-sip-transport"
                   value={status?.Config.Transport ?? "UDP"}
                   disabled={!status || busy || status.Running}
-                  onChange={(Transport) =>
+                  buttonStyle="solid"
+                  onChange={({ target }) =>
                     void operate(() =>
-                      service.put("/simulator/transport", { Transport }),
+                      service.put("/simulator/transport", {
+                        Transport: target.value as SIPTransport,
+                      }),
                     )
                   }
-                  options={[
-                    { value: "UDP", label: "UDP" },
-                    { value: "TCP", label: "TCP" },
-                  ]}
-                />
+                >
+                  <AntRadio.Button value="UDP">UDP</AntRadio.Button>
+                  <AntRadio.Button value="TCP">TCP</AntRadio.Button>
+                </AntRadio.Group>
               </Form.Item>
               <Form.Item
                 label={label("国标协议版本", "GB28181 version")}
