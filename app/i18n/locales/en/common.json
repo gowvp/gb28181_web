@@ -335,7 +335,7 @@
   "record_type_other": "Other/unknown",
   "filtered_hint": "Filtered by type: showing {{shown}}/{{total}} segments",
   "record_type_all": "All",
-  "records_partial_note": "Recording list incomplete: the device did not answer all time slices in time ({{received}} of {{total}} received). Try a narrower time range or retry later.",
+  "records_partial_note": "Recording list incomplete: the device did not answer the full query in time ({{received}} of {{total}} received). Try a narrower time range or retry later.",
   "records_found": "{{segments}} segment(s), about {{duration}} min in total",
   "no_records_in_range": "No recordings on the device for this period",
   "device_query_busy": "Device is busy, try again later",

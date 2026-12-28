@@ -17,19 +17,19 @@ export const deviceDownloadFilesKey = "deviceDownloadFiles";
 /**
  * 查询设备侧录像目录（GB28181 RecordInfo）
  *
- * 后端行为（owl feat/record-search-v2 起）：
- * - 超过 72h 的窗口自动拆成连续分片串行查询，整体预算约 45s；
- * - 已收到条目但没答完时返回 200 + partial=true/received/sum_num（清单不完整，可缩小窗口重试）；
- * - 设备完全无应答时返回 400 超时错误（多为不支持 RecordInfo，GB28181 选配）；
- * - 设备应答"无录像"（SumNum=0）时返回 200 + 空清单。
- * 前端需给出明确的等待提示与"设备不支持"兜底文案。
+ * 单次最多连续三个自然日，结束时间排他；历史日期不限，不自动切片。
+ * 等待设备回复超时也返回已收到的结果（可能为空，partial=true）。
  */
 export async function QueryDeviceRecords(
   channelId: string,
   params: QueryDeviceRecordsParams,
   signal?: GenericAbortSignal,
 ) {
-  // 后端整个请求（含设备排队、SIP 发送、逐片等待与全部分片）共用同一份 45s 总预算，
+  const start=new Date(params.start_at*1000);
+  const end=new Date(params.end_at*1000);
+  const upper=new Date(start);upper.setHours(0,0,0,0);upper.setDate(upper.getDate()+3);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end<=start || end>upper) throw new Error("查询时间跨度超出上限（最多连续 3 个自然日）");
+  // 后端整个请求（含设备排队、SIP 发送与回复等待）共用同一份 45s 总预算，
   // 前端超时必须大于该最大完成时间并留出传输/调度余量（55s），不能把各环节超时简单相加。
   return await POST<DeviceRecords>(
     `/channels/${channelId}/records`,

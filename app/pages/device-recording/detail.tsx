@@ -116,7 +116,8 @@ function dayRangeSeconds(date: Date) {
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);
   const end = new Date(date);
-  end.setHours(23, 59, 59, 0);
+  end.setHours(0, 0, 0, 0);
+  end.setDate(end.getDate() + 1);
   return { start: Math.floor(start.getTime() / 1000), end: Math.floor(end.getTime() / 1000) };
 }
 
@@ -150,6 +151,12 @@ export default function DeviceRecordingDetailView() {
     const d = searchParams.get("date");
     return d ? new Date(`${d}T00:00:00`) : new Date();
   });
+  const [dateRange,setDateRange] = useState<[Date,Date]>(() => {
+    const start = dayjs(selectedDate).startOf("day");
+    const endParam=searchParams.get("end_date");
+    const end=endParam?dayjs(endParam).startOf("day"):start;
+    return [start.toDate(), end.isValid() && end.diff(start,"day")>=0 && end.diff(start,"day")<=2 ? end.toDate():start.toDate()];
+  });
   const [recordType, setRecordType] = useState<DeviceRecordType>("time");
 
   const [queryState, setQueryState] = useState<QueryState>("idle");
@@ -161,7 +168,7 @@ export default function DeviceRecordingDetailView() {
   const queryAbortRef = useRef<AbortController | null>(null);
   const queryClient = useQueryClient();
   const [queryProgress, setQueryProgress] = useState(0);
-  const [records, setRecords] = useState<DeviceRecordDate | null>(null);
+  const [recordDays,setRecordDays] = useState<DeviceRecordDate[]>([]);
   const [queryError, setQueryError] = useState<string>("");
   const [partialNote, setPartialNote] = useState<string>("");
   // 时间轴/列表可见的录像类型（纯前端筛选，不重新查询）
@@ -218,15 +225,16 @@ export default function DeviceRecordingDetailView() {
     void queryClient.cancelQueries({ queryKey: ["deviceRecordProgress"] });
     setQueryState("idle");
     setQueryId("");
-    setRecords(null);
+    setRecordDays([]);
     setQueryError("");
     setPartialNote("");
-  }, [channelId, selectedDate, recordType]);
+  }, [channelId, dateRange, recordType]);
 
-  const updateUrl = useCallback((cid: string, date: Date) => {
+  const updateUrl = useCallback((cid: string, date: Date, endDate: Date = date) => {
     const p = new URLSearchParams(window.location.search);
     if (cid) p.set("cid", cid); else p.delete("cid");
     p.set("date", formatDateForUrl(date));
+    if (formatDateForUrl(endDate)!==formatDateForUrl(date)) p.set("end_date",formatDateForUrl(endDate)); else p.delete("end_date");
     window.history.replaceState(null, "", `?${p.toString()}`);
   }, []);
 
@@ -302,6 +310,8 @@ export default function DeviceRecordingDetailView() {
 
   const handleQuery = async () => {
     if (!channelId) return;
+    const span=dayjs(dateRange[1]).startOf("day").diff(dayjs(dateRange[0]).startOf("day"),"day");
+    if(span<0 || span>2) return;
     // 代际 +1：本次查询的结果只认这一代，过期响应（切通道/日期/类型或再次查询）一律丢弃
     queryGenRef.current += 1;
     const gen = queryGenRef.current;
@@ -318,8 +328,9 @@ export default function DeviceRecordingDetailView() {
     setQueryState("querying");
     setQueryError("");
     setPartialNote("");
-    setRecords(null);
-    const { start, end } = dayRangeSeconds(selectedDate);
+    setRecordDays([]);
+    const start=dayRangeSeconds(dateRange[0]).start;
+    const end=dayRangeSeconds(dateRange[1]).end;
     try {
       const res = await QueryDeviceRecords(
         channelId,
@@ -334,7 +345,7 @@ export default function DeviceRecordingDetailView() {
       if (gen !== queryGenRef.current) return;
       if (queryAbortRef.current === controller) queryAbortRef.current = null;
       const payload: any = (res as any)?.data ?? {};
-      // 慢设备未在整体预算内答完全部时间分片：清单不完整但可用（后端 200 + partial）
+      // 慢设备未在整体预算内答完查询：清单不完整但可用（后端 200 + partial）
       if (payload.partial) {
         setPartialNote(
           t("records_partial_note", {
@@ -343,9 +354,10 @@ export default function DeviceRecordingDetailView() {
           }),
         );
       }
-      const day = payload.list?.[0] ?? null;
-      setRecords(day);
-      setQueryState(day && day.items?.length ? "success" : "empty");
+      const days: DeviceRecordDate[] = Array.isArray(payload.list) ? payload.list : [];
+      setRecordDays(days);
+      setSelectedDate(dateRange[0]);
+      setQueryState(days.some(day=>day.items?.length) ? "success" : "empty");
     } catch (err: any) {
       if (gen !== queryGenRef.current) return;
       // 主动取消（切通道/日期/类型或再次查询）不是设备查询失败，不显示错误
@@ -401,7 +413,7 @@ export default function DeviceRecordingDetailView() {
       ? { start: selectedSegment.start, end: selectedSegment.end }
       : dayRangeSeconds(selectedDate);
     try {
-      const res = await StartDeviceDownload(channelId, { start_at: start, end_at: end });
+      const res = await StartDeviceDownload(channelId, { start_at: start, end_at: selectedSegment ? end : end - 1 });
       const task = (res as any)?.data as DeviceDownloadTask;
       setDownloadTask(task ?? { state: "streaming" });
       message.success(t("download_started"));
@@ -416,7 +428,14 @@ export default function DeviceRecordingDetailView() {
     void refetchFiles();
   };
 
+  const records = recordDays.find(day=>day.date===formatDateForUrl(selectedDate));
   const segments = records?.items ?? [];
+  const rangeDays=Array.from({length: dayjs(dateRange[1]).diff(dayjs(dateRange[0]),"day")+1},(_,i)=>dayjs(dateRange[0]).add(i,"day").toDate());
+  const selectRange=(start:Date,end:Date)=>{
+    const count=dayjs(end).startOf("day").diff(dayjs(start).startOf("day"),"day");
+    if(count<0 || count>2) return;
+    setDateRange([start,end]);setSelectedDate(start);updateUrl(channelId,start,end);
+  };
   const visibleSegments = segments.filter((s) => visibleTypes[segTypeKey(s)]);
   const totalDuration = visibleSegments.reduce((acc, s) => acc + (s.end - s.start), 0);
   const dayStartSec = dayRangeSeconds(selectedDate).start;
@@ -445,9 +464,9 @@ export default function DeviceRecordingDetailView() {
                 onChange={(v) => {
                   void releaseSession();
                   setChannelId(v);
-                  updateUrl(v, selectedDate);
+                  updateUrl(v,dateRange[0],dateRange[1]);
                   setQueryState("idle");
-                  setRecords(null);
+                  setRecordDays([]);
                   setDownloadTask(null);
                 }}
                 placeholder={t("select_channel")}
@@ -474,32 +493,21 @@ export default function DeviceRecordingDetailView() {
                 <Button
                   type="text"
                   icon={<ChevronLeft className="h-4 w-4" />}
-                  onClick={() => {
-                    const d = new Date(selectedDate);
-                    d.setDate(d.getDate() - 1);
-                    setSelectedDate(d);
-                    updateUrl(channelId, d);
-                  }}
+                  onClick={() => selectRange(dayjs(dateRange[0]).subtract(1,"day").toDate(),dayjs(dateRange[1]).subtract(1,"day").toDate())}
                 />
-                <DatePicker
-                  value={dayjs(selectedDate)}
+                <DatePicker.RangePicker
+                  value={[dayjs(dateRange[0]),dayjs(dateRange[1])]}
                   allowClear={false}
-                  onChange={(v: Dayjs | null) => {
-                    if (!v) return;
-                    const d = v.toDate();
-                    setSelectedDate(d);
-                    updateUrl(channelId, d);
+                  disabledDate={(current,info)=>Boolean(info.from && Math.abs(current.startOf("day").diff(info.from.startOf("day"),"day"))>2)}
+                  onChange={(value)=>{
+                    if(!value?.[0] || !value[1])return;
+                    selectRange(value[0].startOf("day").toDate(),value[1].startOf("day").toDate());
                   }}
                 />
                 <Button
                   type="text"
                   icon={<ChevronRight className="h-4 w-4" />}
-                  onClick={() => {
-                    const d = new Date(selectedDate);
-                    d.setDate(d.getDate() + 1);
-                    setSelectedDate(d);
-                    updateUrl(channelId, d);
-                  }}
+                  onClick={() => selectRange(dayjs(dateRange[0]).add(1,"day").toDate(),dayjs(dateRange[1]).add(1,"day").toDate())}
                 />
               </div>
 
@@ -645,6 +653,13 @@ export default function DeviceRecordingDetailView() {
 
           {queryState === "success" && (
             <>
+              {rangeDays.length>1 && <div className="mb-3 flex flex-wrap gap-2">
+                {rangeDays.map(date=><Button key={formatDateForUrl(date)}
+                  type={formatDateForUrl(date)===formatDateForUrl(selectedDate)?"primary":"default"}
+                  onClick={()=>{setSelectedDate(date);setSelectedSegment(null);}}>
+                  {formatDateForUrl(date)}
+                </Button>)}
+              </div>}
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="text-[13px] text-gray-600">
                   {t("records_found", {
