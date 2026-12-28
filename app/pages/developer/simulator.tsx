@@ -210,9 +210,11 @@ export default function SimulatorView() {
             role="status"
             className="flex items-center gap-3 text-sm text-muted-foreground"
           >
-            <span className="flex items-center gap-2 font-semibold">
+            <span
+              className={`flex items-center gap-2 font-semibold ${status?.Registered ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+            >
               <span
-                className={`size-2 rounded-full ${status?.Registered ? "bg-foreground" : status?.Running ? "bg-muted-foreground animate-pulse" : "bg-muted-foreground/50"}`}
+                className={`size-2 rounded-full ${status?.Registered ? "bg-emerald-500" : status?.Running ? "bg-muted-foreground animate-pulse" : "bg-muted-foreground/50"}`}
                 aria-hidden="true"
               />
               {connection}
@@ -270,14 +272,14 @@ export default function SimulatorView() {
                 label={label("国标协议版本", "GB28181 version")}
                 htmlFor="simulator-protocol-version"
                 extra={label(
-                  "切换立即生效，不改变模拟能力。",
-                  "Applies immediately without changing simulator capabilities.",
+                  "停止后可切换，下次注册生效。",
+                  "Stop the simulator to change the version used on the next registration.",
                 )}
               >
                 <Select<ProtocolVersion>
                   id="simulator-protocol-version"
                   value={status?.Config.Version ?? "2022"}
-                  disabled={!status || busy}
+                  disabled={!status || busy || status.Running}
                   onChange={(Version) =>
                     void operate(() =>
                       service.put("/simulator/version", { Version }),
@@ -478,7 +480,7 @@ export default function SimulatorView() {
                       </div>
                       <div className="flex flex-wrap items-center gap-1">
                         <span
-                          className={`mr-1 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${row.Online ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground"}`}
+                          className={`mr-1 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${row.Online ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}
                         >
                           {row.Online && <Check size={12} aria-hidden="true" />}
                           {row.Online
