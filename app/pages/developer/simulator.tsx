@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Button, ConfigProvider, Form, Input, Modal, Popconfirm } from "antd";
+import { Button, ConfigProvider, Form, Input, Modal, Popconfirm, Select } from "antd";
 import { Check, ChevronLeft, Film, Layers3, Power, LoaderCircle, Plus, Radio, Terminal, Upload, Video } from "lucide-react";
 import { service } from "~/service/config/http";
 
-type Config = { Server: string; Platform: string; Device: string; Password: string };
-type EditableConfig = Pick<Config, "Device" | "Password">;
+type ProtocolVersion = "2016" | "2022";
+type Config = { Version: ProtocolVersion; Server: string; Platform: string; Device: string; Password: string };
+type EditableConfig = Pick<Config, "Device" | "Password" | "Version">;
 type Channel = { ID: string; Name: string; Online: boolean };
 type Status = {
   Config: Config;
@@ -70,7 +71,7 @@ export default function SimulatorView() {
       try {
         const { data } = await service.get<Status>("/simulator");
         if (!active) return;
-        if (!unsaved.current) form.setFieldsValue({ Device: data.Config.Device });
+        if (!unsaved.current) form.setFieldsValue({ Device: data.Config.Device, Version: data.Config.Version ?? "2022" });
         setStatus(data);
       } catch (err) {
         if (active) setError(message(err));
@@ -82,7 +83,7 @@ export default function SimulatorView() {
   }, [busy, form]);
 
   async function saveConfig(values: EditableConfig) {
-    const input = { Device: values.Device, Password: values.Password || undefined };
+    const input = { Device: values.Device, Password: values.Password || undefined, Version: values.Version };
     const result = await service.put<Status>("/simulator/config", input);
     form.setFieldValue("Password", "");
     unsaved.current = false;
@@ -237,6 +238,13 @@ export default function SimulatorView() {
                 <Form.Item label={label("模拟设备编号", "Simulated device ID")} name="Device"
                   rules={[{ required: true, pattern: /^[0-9]{20}$/ }]}>
                   <Input maxLength={20} inputMode="numeric" autoComplete="off" />
+                </Form.Item>
+                <Form.Item label={label("国标协议版本", "GB28181 version")} name="Version" rules={[{ required: true }]}
+                  extra={label("仅改变协议版本声明，不影响模拟能力。", "Changes the advertised version only, not simulator capabilities.")}>
+                  <Select options={[
+                    { value: "2016", label: "GB/T 28181-2016" },
+                    { value: "2022", label: "GB/T 28181-2022" },
+                  ]} />
                 </Form.Item>
                 <Form.Item label={label("注册密码", "SIP password")} name="Password">
                   <Input.Password autoComplete="new-password" placeholder={status?.HasPassword ? label("已保存，留空不改", "Saved; leave blank to keep") : undefined} />
