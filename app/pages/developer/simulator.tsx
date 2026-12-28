@@ -444,14 +444,6 @@ export default function SimulatorView() {
                   )}
                 </span>
               </button>
-              {status?.Running && (
-                <p className="mt-3 text-xs text-muted-foreground">
-                  {label(
-                    "停止模拟器后可以更换视频。",
-                    "Stop the simulator to replace the video.",
-                  )}
-                </p>
-              )}
             </section>
 
             <section
@@ -467,12 +459,6 @@ export default function SimulatorView() {
                       {channels.length}/32
                     </span>
                   </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {label(
-                      "至少需要 1 个通道，最后一个通道不可删除。",
-                      "At least one channel is required. The last channel cannot be deleted.",
-                    )}
-                  </p>
                 </div>
                 <button
                   type="button"
