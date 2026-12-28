@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import {
   AlertCircle,
@@ -27,6 +27,7 @@ import { GetToken } from "~/service/config/http";
 import {
   BuildDownloadFileUrl,
   GetDeviceDownloadTask,
+  GetDeviceRecordsProgress,
   ListDeviceDownloadFiles,
   QueryDeviceRecords,
   StartDeviceDownload,
@@ -44,11 +45,65 @@ import type {
 } from "~/service/api/device-recording/state";
 
 /** 查询状态机 */
-type QueryState = "idle" | "querying" | "success" | "empty" | "unsupported" | "error";
+type QueryState =
+  | "idle"
+  | "querying"
+  | "success"
+  | "empty"
+  | "unsupported"
+  | "busy"
+  | "timeout"
+  | "error";
+
+/**
+ * 把后端检索进度快照换算为进度条百分比（真实进度，非计时模拟）：
+ * queued 排队 → responding 按已收条目/设备声称总数推进 → done 满格。
+ */
+/**
+ * 生成一次检索的操作身份 query_id（进度轮询与结果归属都按它绑定，与 SIP 协议层 SN 无关）。
+ * 页面可能跑在非安全上下文（http），crypto.randomUUID 不可用时用随机串兜底。
+ */
+function newQueryId(): string {
+  const c: any = typeof globalThis !== "undefined" ? (globalThis as any).crypto : undefined;
+  if (c && typeof c.randomUUID === "function") {
+    return c.randomUUID();
+  }
+  return `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function progressPercent(p: any): number {
+  switch (p?.state) {
+    case "done":
+      return 100;
+    case "queued":
+      return 8;
+    case "responding": {
+      const total = Number(p?.sum_num) || 0;
+      const items = Number(p?.items) || 0;
+      return total > 0 ? Math.min(95, 20 + (items / total) * 75) : 45;
+    }
+    default:
+      return 15;
+  }
+}
+
+/**
+ * 录像类型展示元数据（GB/T 28181-2022 A.2.4.5）：
+ * 时间轴按时段类型着色，复选框按类型筛选；设备未回填类型的条目归入 other（灰）。
+ */
+const TYPE_KEYS = ["time", "alarm", "manual", "other"] as const;
+type SegTypeKey = (typeof TYPE_KEYS)[number];
+const TYPE_META: Record<SegTypeKey, { labelKey: string; dot: string; bar: string; active: string }> = {
+  time: { labelKey: "record_type_time", dot: "bg-blue-400", bar: "bg-blue-400 hover:bg-blue-500", active: "bg-blue-600" },
+  alarm: { labelKey: "record_type_alarm", dot: "bg-orange-500", bar: "bg-orange-400 hover:bg-orange-500", active: "bg-orange-600" },
+  manual: { labelKey: "record_type_manual", dot: "bg-emerald-500", bar: "bg-emerald-400 hover:bg-emerald-500", active: "bg-emerald-600" },
+  other: { labelKey: "record_type_other", dot: "bg-gray-400", bar: "bg-gray-400 hover:bg-gray-500", active: "bg-gray-600" },
+};
+const segTypeKey = (seg: { type?: string }): SegTypeKey =>
+  seg.type && (TYPE_KEYS as readonly string[]).includes(seg.type) ? (seg.type as SegTypeKey) : "other";
 /** 回放状态机 */
 type PlayState = "idle" | "connecting" | "playing" | "failed";
 
-const QUERY_TIMEOUT_MS = 15_000;
 
 function formatDateForUrl(d: Date) {
   const y = d.getFullYear();
@@ -98,9 +153,24 @@ export default function DeviceRecordingDetailView() {
   const [recordType, setRecordType] = useState<DeviceRecordType>("time");
 
   const [queryState, setQueryState] = useState<QueryState>("idle");
+  // 本次检索的操作身份：进度轮询按它绑定，避免读到上一次查询或同通道其它查询的进度
+  const [queryId, setQueryId] = useState<string>("");
+  // 请求代际：切换通道/日期/检索类型或重新发起查询时递增，过期响应一律丢弃
+  const queryGenRef = useRef(0);
+  // 当前查询的取消控制器：切通道/日期/类型或重新查询时 abort 旧请求（后端也据此停止排队/发 SIP）
+  const queryAbortRef = useRef<AbortController | null>(null);
+  const queryClient = useQueryClient();
   const [queryProgress, setQueryProgress] = useState(0);
   const [records, setRecords] = useState<DeviceRecordDate | null>(null);
   const [queryError, setQueryError] = useState<string>("");
+  const [partialNote, setPartialNote] = useState<string>("");
+  // 时间轴/列表可见的录像类型（纯前端筛选，不重新查询）
+  const [visibleTypes, setVisibleTypes] = useState<Record<SegTypeKey, boolean>>({
+    time: true,
+    alarm: true,
+    manual: true,
+    other: true,
+  });
 
   const [playState, setPlayState] = useState<PlayState>("idle");
   const [playLink, setPlayLink] = useState<string>("");
@@ -108,7 +178,6 @@ export default function DeviceRecordingDetailView() {
   const [playError, setPlayError] = useState<string>("");
 
   const [downloadTask, setDownloadTask] = useState<DeviceDownloadTask | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // 通道列表
   const { data: channelsData } = useQuery({
@@ -140,6 +209,20 @@ export default function DeviceRecordingDetailView() {
     }
   }, [allChannels, channelId]);
 
+  // 切换通道/日期/检索类型时让上一次检索失效：旧请求的响应不得写进当前页面（评审 #12-2）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 依赖变化即触发的重置副作用，effect 内不读取它们本身
+  useEffect(() => {
+    queryGenRef.current += 1;
+    queryAbortRef.current?.abort();
+    queryAbortRef.current = null;
+    void queryClient.cancelQueries({ queryKey: ["deviceRecordProgress"] });
+    setQueryState("idle");
+    setQueryId("");
+    setRecords(null);
+    setQueryError("");
+    setPartialNote("");
+  }, [channelId, selectedDate, recordType]);
+
   const updateUrl = useCallback((cid: string, date: Date) => {
     const p = new URLSearchParams(window.location.search);
     if (cid) p.set("cid", cid); else p.delete("cid");
@@ -161,32 +244,40 @@ export default function DeviceRecordingDetailView() {
     setSelectedSegment(null);
   }, [channelId]);
 
-  // 卸载时释放会话 —— 否则设备侧 INVITE 会话长期占用
+  // 卸载时释放会话 —— 否则设备侧 INVITE 会话长期占用；同时中止在途查询
   useEffect(() => {
     return () => {
+      queryAbortRef.current?.abort();
+      queryAbortRef.current = null;
       if (channelId) void StopDeviceSession(channelId).catch(() => {});
     };
   }, [channelId]);
 
-  // 查询进度条：15s 真实等待，不给进度用户会以为卡死
+  // 查询进度条：按本次检索的 query_id 轮询后端真实进度（检索发起即登记，等待期间即可见）；
+  // queryKey 带 query_id，下一次检索自然拿到新的缓存，不会读到上一次的 done 快照
+  const { data: progressPoll } = useQuery({
+    queryKey: ["deviceRecordProgress", channelId, queryId],
+    queryFn: ({ signal }) => GetDeviceRecordsProgress(channelId, queryId, signal),
+    enabled: queryState === "querying" && !!channelId && !!queryId,
+    retry: false,
+    refetchInterval: (q) => {
+      const d = (q.state.data as any)?.data;
+      const s = d?.state;
+      return s === "done" || s === "failed" ? false : 800;
+    },
+  });
+
+  const progressSnap = (progressPoll as any)?.data;
+  const progressPollItems = Number(progressSnap?.items) || 0;
+  const progressPollTotal = Number(progressSnap?.sum_num) || 0;
+
   useEffect(() => {
     if (queryState !== "querying") {
       setQueryProgress(0);
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
       return;
     }
-    const started = Date.now();
-    timerRef.current = setInterval(() => {
-      const pct = Math.min(100, ((Date.now() - started) / QUERY_TIMEOUT_MS) * 100);
-      setQueryProgress(pct);
-    }, 150);
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [queryState]);
+    setQueryProgress(progressPercent((progressPoll as any)?.data));
+  }, [progressPoll, queryState]);
 
   /** 下载状态轮询 */
   const { data: taskPoll } = useQuery({
@@ -211,24 +302,72 @@ export default function DeviceRecordingDetailView() {
 
   const handleQuery = async () => {
     if (!channelId) return;
+    // 代际 +1：本次查询的结果只认这一代，过期响应（切通道/日期/类型或再次查询）一律丢弃
+    queryGenRef.current += 1;
+    const gen = queryGenRef.current;
+    const qid = newQueryId();
+    setQueryId(qid);
+    // 先置 idle：停止用新 query_id 轮询尚未登记的进度（旧查询已由下面的 abort 取消）
+    setQueryState("idle");
+    // 取消上一次仍在途的查询（后端据此停止排队/后续 SIP），再发起本次
+    queryAbortRef.current?.abort();
+    const controller = new AbortController();
+    queryAbortRef.current = controller;
     await releaseSession();
+    if (gen !== queryGenRef.current) return;
     setQueryState("querying");
     setQueryError("");
+    setPartialNote("");
     setRecords(null);
     const { start, end } = dayRangeSeconds(selectedDate);
     try {
-      const res = await QueryDeviceRecords(channelId, { start_at: start, end_at: end, type: recordType });
-      const day = (res as any)?.data?.list?.[0] ?? null;
+      const res = await QueryDeviceRecords(
+        channelId,
+        {
+          start_at: start,
+          end_at: end,
+          type: recordType,
+          query_id: qid,
+        },
+        controller.signal,
+      );
+      if (gen !== queryGenRef.current) return;
+      if (queryAbortRef.current === controller) queryAbortRef.current = null;
+      const payload: any = (res as any)?.data ?? {};
+      // 慢设备未在整体预算内答完全部时间分片：清单不完整但可用（后端 200 + partial）
+      if (payload.partial) {
+        setPartialNote(
+          t("records_partial_note", {
+            received: payload.received ?? 0,
+            total: payload.sum_num ?? "?",
+          }),
+        );
+      }
+      const day = payload.list?.[0] ?? null;
       setRecords(day);
       setQueryState(day && day.items?.length ? "success" : "empty");
     } catch (err: any) {
+      if (gen !== queryGenRef.current) return;
+      // 主动取消（切通道/日期/类型或再次查询）不是设备查询失败，不显示错误
+      if (
+        controller.signal.aborted ||
+        err?.code === "ERR_CANCELED" ||
+        err?.name === "CanceledError"
+      ) {
+        return;
+      }
       const msg = String(err?.response?.data?.msg || err?.message || "");
-      // 后端 15s 超时 → 设备不支持 RecordInfo（GB28181 选配功能）
-      if (/timeout|超时/i.test(msg)) {
+      setQueryError(msg || t("query_failed"));
+      // 超时不再一律归为「设备不支持」：排队/繁忙、时限内未应答（可能是不支持、也可能只是慢）
+      // 与通用错误分开提示，避免误导大范围时间窗口的误判
+      if (/排队|繁忙|busy|queue/i.test(msg)) {
+        setQueryState("busy");
+      } else if (/不支持|未实现|not\s*support/i.test(msg)) {
         setQueryState("unsupported");
+      } else if (/超时|时限|预算|timeout|budget/i.test(msg)) {
+        setQueryState("timeout");
       } else {
         setQueryState("error");
-        setQueryError(msg || t("query_failed"));
       }
     }
   };
@@ -278,7 +417,8 @@ export default function DeviceRecordingDetailView() {
   };
 
   const segments = records?.items ?? [];
-  const totalDuration = segments.reduce((acc, s) => acc + (s.end - s.start), 0);
+  const visibleSegments = segments.filter((s) => visibleTypes[segTypeKey(s)]);
+  const totalDuration = visibleSegments.reduce((acc, s) => acc + (s.end - s.start), 0);
   const dayStartSec = dayRangeSeconds(selectedDate).start;
   const dayEndSec = dayRangeSeconds(selectedDate).end;
 
@@ -368,7 +508,9 @@ export default function DeviceRecordingDetailView() {
                 onChange={(v: DeviceRecordType) => setRecordType(v)}
                 options={[
                   { value: "time", label: t("record_type_time") },
-                  { value: "event", label: t("record_type_event") },
+                  { value: "alarm", label: t("record_type_alarm") },
+                  { value: "manual", label: t("record_type_manual") },
+                  { value: "all", label: t("record_type_all") },
                 ]}
                 style={{ minWidth: 120 }}
               />
@@ -387,7 +529,7 @@ export default function DeviceRecordingDetailView() {
             </div>
           </div>
 
-          {/* 查询进度：15s 真实等待 */}
+          {/* 查询进度：轮询后端真实检索进度 */}
           {queryState === "querying" && (
             <div className="mt-3">
               <div className="h-1 w-full overflow-hidden rounded-full bg-gray-200">
@@ -397,7 +539,12 @@ export default function DeviceRecordingDetailView() {
                 />
               </div>
               <div className="mt-1.5 text-[12px] text-gray-500">
-                {t("querying_device_records")}
+                {progressPollTotal > 0
+                  ? t("querying_device_records_progress", {
+                      items: progressPollItems,
+                      total: progressPollTotal,
+                    })
+                  : t("querying_device_records")}
               </div>
             </div>
           )}
@@ -454,10 +601,39 @@ export default function DeviceRecordingDetailView() {
             </div>
           )}
 
+          {queryState === "busy" && (
+            <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+              <div className="text-[13px] leading-relaxed text-amber-900">
+                <div className="font-medium">{t("device_query_busy")}</div>
+                <div className="mt-1 text-amber-800">{t("device_query_busy_desc")}</div>
+                {queryError && <div className="mt-1 text-[12px] text-amber-700">{queryError}</div>}
+              </div>
+            </div>
+          )}
+
+          {queryState === "timeout" && (
+            <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+              <div className="text-[13px] leading-relaxed text-amber-900">
+                <div className="font-medium">{t("device_query_timeout")}</div>
+                <div className="mt-1 text-amber-800">{t("device_query_timeout_desc")}</div>
+                {queryError && <div className="mt-1 text-[12px] text-amber-700">{queryError}</div>}
+              </div>
+            </div>
+          )}
+
           {queryState === "error" && (
             <div className="flex items-start gap-3 rounded-xl bg-red-50 p-4">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
               <div className="text-[13px] text-red-900">{queryError}</div>
+            </div>
+          )}
+
+          {(queryState === "success" || queryState === "empty") && partialNote && (
+            <div className="mb-3 flex items-start gap-3 rounded-xl bg-amber-50 p-3">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <div className="text-[12px] leading-relaxed text-amber-900">{partialNote}</div>
             </div>
           )}
 
@@ -473,7 +649,7 @@ export default function DeviceRecordingDetailView() {
                 <div className="text-[13px] text-gray-600">
                   {t("records_found", {
                     days: 1,
-                    segments: segments.length,
+                    segments: visibleSegments.length,
                     duration: Math.round(totalDuration / 60),
                   })}
                 </div>
@@ -493,7 +669,28 @@ export default function DeviceRecordingDetailView() {
                 </div>
               </div>
 
-              {/* 时间轴：按整天宽度比例渲染时段色块 */}
+              {/* 类型图例 + 勾选筛选（纯前端过滤时间轴与列表） */}
+              <div className="mb-2 flex flex-wrap items-center gap-4 text-[12px] text-gray-600">
+                {TYPE_KEYS.map((k) => (
+                  <label key={k} className="flex cursor-pointer select-none items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5 accent-current"
+                      checked={visibleTypes[k]}
+                      onChange={() => setVisibleTypes((v) => ({ ...v, [k]: !v[k] }))}
+                    />
+                    <span className={cn("h-2.5 w-2.5 rounded-full", TYPE_META[k].dot)} />
+                    {t(TYPE_META[k].labelKey)}
+                  </label>
+                ))}
+                {visibleSegments.length !== segments.length && (
+                  <span className="text-gray-400">
+                    {t("filtered_hint", { shown: visibleSegments.length, total: segments.length })}
+                  </span>
+                )}
+              </div>
+
+              {/* 时间轴：按整天宽度比例渲染时段色块，颜色=录像类型 */}
               <div className="relative h-14 w-full overflow-hidden rounded-lg bg-gray-100">
                 {/* 整点刻度 */}
                 {[0, 6, 12, 18, 24].map((h) => (
@@ -507,20 +704,21 @@ export default function DeviceRecordingDetailView() {
                     </span>
                   </div>
                 ))}
-                {segments.map((seg, i) => {
+                {visibleSegments.map((seg, i) => {
                   const left = ((seg.start - dayStartSec) / (dayEndSec - dayStartSec)) * 100;
                   const width = ((seg.end - seg.start) / (dayEndSec - dayStartSec)) * 100;
                   const active =
                     selectedSegment?.start === seg.start && selectedSegment?.end === seg.end;
+                  const meta = TYPE_META[segTypeKey(seg)];
                   return (
                     <button
                       key={`${seg.start}-${i}`}
                       className={cn(
                         "absolute top-6 h-6 rounded transition-colors",
-                        active ? "bg-blue-600" : "bg-blue-400 hover:bg-blue-500",
+                        active ? meta.active : meta.bar,
                       )}
                       style={{ left: `${left}%`, width: `max(${width}%, 2px)` }}
-                      title={`${fmtClock(seg.start)} - ${fmtClock(seg.end)}`}
+                      title={`${fmtClock(seg.start)} - ${fmtClock(seg.end)} · ${t(meta.labelKey)}`}
                       onClick={() => void handlePlaySegment(seg)}
                     />
                   );
@@ -529,7 +727,9 @@ export default function DeviceRecordingDetailView() {
 
               {/* 时段列表（时间轴过窄时的补充） */}
               <div className="mt-3 max-h-40 space-y-1 overflow-auto">
-                {segments.map((seg, i) => (
+                {visibleSegments.map((seg, i) => {
+                  const meta = TYPE_META[segTypeKey(seg)];
+                  return (
                   <div
                     key={`${seg.start}-${i}`}
                     className={cn(
@@ -538,14 +738,17 @@ export default function DeviceRecordingDetailView() {
                     )}
                     onClick={() => void handlePlaySegment(seg)}
                   >
-                    <span className="text-gray-700">
+                    <span className="flex items-center gap-2 text-gray-700">
+                      <span className={cn("h-2 w-2 rounded-full", meta.dot)} />
                       {fmtClock(seg.start)} — {fmtClock(seg.end)}
+                      <span className="text-[11px] text-gray-400">{t(meta.labelKey)}</span>
                     </span>
                     <span className="text-gray-400">
                       {Math.round((seg.end - seg.start) / 60)} {t("minutes")}
                     </span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
