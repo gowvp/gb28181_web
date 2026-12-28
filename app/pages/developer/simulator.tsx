@@ -59,11 +59,13 @@ const simulatorTheme = {
   components: {
     Form: { itemMarginBottom: 12 },
     Radio: {
-      buttonSolidCheckedBg: "hsl(var(--foreground))",
-      buttonSolidCheckedHoverBg: "hsl(var(--foreground))",
-      buttonSolidCheckedActiveBg: "hsl(var(--foreground))",
-      buttonSolidCheckedColor: "hsl(var(--background))",
-      buttonColor: "hsl(var(--foreground))",
+      colorPrimary: "hsl(var(--foreground))",
+      colorPrimaryHover: "hsl(var(--foreground))",
+      colorPrimaryActive: "hsl(var(--foreground))",
+      buttonColor: "hsl(var(--muted-foreground))",
+      colorBgContainerDisabled: "hsl(var(--muted))",
+      buttonCheckedBgDisabled: "hsl(var(--muted))",
+      buttonCheckedColorDisabled: "hsl(var(--muted-foreground))",
     },
     Select: {
       optionSelectedBg: "hsl(var(--secondary))",
@@ -280,16 +282,13 @@ export default function SimulatorView() {
               <Form.Item
                 label={label("SIP 注册传输", "SIP registration transport")}
                 htmlFor="simulator-sip-transport"
-                extra={label(
-                  "停止后可切换，仅影响 SIP 信令。",
-                  "Change while stopped; affects SIP signaling only.",
-                )}
               >
                 <AntRadio.Group
                   id="simulator-sip-transport"
                   value={status?.Config.Transport ?? "UDP"}
                   disabled={!status || busy || status.Running}
-                  buttonStyle="solid"
+                  buttonStyle="outline"
+                  className="[&_.ant-radio-button-wrapper-checked.ant-radio-button-wrapper-disabled]:!z-10 [&_.ant-radio-button-wrapper-checked.ant-radio-button-wrapper-disabled]:!border-muted-foreground"
                   onChange={({ target }) =>
                     void operate(() =>
                       service.put("/simulator/transport", {
@@ -305,10 +304,6 @@ export default function SimulatorView() {
               <Form.Item
                 label={label("国标协议版本", "GB28181 version")}
                 htmlFor="simulator-protocol-version"
-                extra={label(
-                  "停止后可切换，下次注册生效。",
-                  "Stop the simulator to change the version used on the next registration.",
-                )}
               >
                 <Select<ProtocolVersion>
                   id="simulator-protocol-version"
@@ -345,14 +340,6 @@ export default function SimulatorView() {
                   className="mb-3 text-[13px] leading-relaxed text-muted-foreground"
                 >
                   {prerequisites}
-                </p>
-              )}
-              {!status?.Running && !prerequisites && (
-                <p className="mb-3 text-[13px] text-muted-foreground">
-                  {label(
-                    "保存配置后即可注册设备",
-                    "Save settings, then register the device",
-                  )}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2">
