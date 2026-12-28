@@ -272,6 +272,15 @@ export default function DeveloperView() {
           </div>
         </Card>
 
+        <Card>
+          <div className="flex items-center justify-between gap-2 p-4">
+            <span className="text-[15px] font-semibold text-foreground">MCP</span>
+            <Button variant="outline" size="sm" onClick={() => navigate("/developer/mcp")}>
+              {i18n.language.startsWith("zh") ? "打开 MCP" : "Open MCP"}
+            </Button>
+          </div>
+        </Card>
+
         {/* 令牌管理 */}
         <Card>
           <div className="p-4 pb-2 text-[15px] font-semibold text-slate-700">

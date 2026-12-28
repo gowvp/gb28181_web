@@ -40,6 +40,7 @@ import RecordingDetailView from "~/pages/recordings/detail";
 import DeviceRecordingsView from "~/pages/device-recording/device-recordings";
 import DeveloperView from "~/pages/developer/developer";
 import SimulatorView from "~/pages/developer/simulator";
+import MCPView from "~/pages/developer/mcp";
 import DeviceRecordingDetailView from "~/pages/device-recording/detail";
 
 const queryClient = new QueryClient({
@@ -157,6 +158,7 @@ const router = createBrowserRouter(
             { path: "api-docs", element: <Navigate to="/developer" replace /> },
             { path: "developer", element: <DeveloperView /> },
             { path: "developer/simulator", element: <SimulatorView /> },
+            { path: "developer/mcp", element: <MCPView /> },
             { path: "device-recording/detail", element: <DeviceRecordingDetailView /> },
           ],
         },
