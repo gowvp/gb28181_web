@@ -5,9 +5,9 @@ import { Button, ConfigProvider, Form, Input, Modal, Popconfirm, Select } from "
 import { Check, ChevronLeft, Film, Layers3, Power, LoaderCircle, Plus, Radio, Terminal, Upload, Video } from "lucide-react";
 import { service } from "~/service/config/http";
 
-type ProtocolVersion = "2016" | "2022";
+type ProtocolVersion = "2022" | "2016" | "2011";
 type Config = { Version: ProtocolVersion; Server: string; Platform: string; Device: string; Password: string };
-type EditableConfig = Pick<Config, "Device" | "Password" | "Version">;
+type EditableConfig = Pick<Config, "Device" | "Password">;
 type Channel = { ID: string; Name: string; Online: boolean };
 type Status = {
   Config: Config;
@@ -71,7 +71,7 @@ export default function SimulatorView() {
       try {
         const { data } = await service.get<Status>("/simulator");
         if (!active) return;
-        if (!unsaved.current) form.setFieldsValue({ Device: data.Config.Device, Version: data.Config.Version ?? "2022" });
+        if (!unsaved.current) form.setFieldsValue({ Device: data.Config.Device });
         setStatus(data);
       } catch (err) {
         if (active) setError(message(err));
@@ -83,7 +83,7 @@ export default function SimulatorView() {
   }, [busy, form]);
 
   async function saveConfig(values: EditableConfig) {
-    const input = { Device: values.Device, Password: values.Password || undefined, Version: values.Version };
+    const input = { Device: values.Device, Password: values.Password || undefined };
     const result = await service.put<Status>("/simulator/config", input);
     form.setFieldValue("Password", "");
     unsaved.current = false;
@@ -239,12 +239,16 @@ export default function SimulatorView() {
                   rules={[{ required: true, pattern: /^[0-9]{20}$/ }]}>
                   <Input maxLength={20} inputMode="numeric" autoComplete="off" />
                 </Form.Item>
-                <Form.Item label={label("国标协议版本", "GB28181 version")} name="Version" rules={[{ required: true }]}
-                  extra={label("仅改变协议版本声明，不影响模拟能力。", "Changes the advertised version only, not simulator capabilities.")}>
-                  <Select options={[
-                    { value: "2016", label: "GB/T 28181-2016" },
-                    { value: "2022", label: "GB/T 28181-2022" },
-                  ]} />
+                <Form.Item label={label("国标协议版本", "GB28181 version")} htmlFor="simulator-protocol-version"
+                  extra={label("切换立即生效，不改变模拟能力。", "Applies immediately without changing simulator capabilities.")}>
+                  <Select<ProtocolVersion> id="simulator-protocol-version" value={status?.Config.Version ?? "2022"}
+                    disabled={!status || busy}
+                    onChange={(Version) => void operate(() => service.put("/simulator/version", { Version }))}
+                    options={[
+                      { value: "2022", label: "GB/T 28181-2022" },
+                      { value: "2016", label: "GB/T 28181-2016" },
+                      { value: "2011", label: "GB/T 28181-2011" },
+                    ]} />
                 </Form.Item>
                 <Form.Item label={label("注册密码", "SIP password")} name="Password">
                   <Input.Password autoComplete="new-password" placeholder={status?.HasPassword ? label("已保存，留空不改", "Saved; leave blank to keep") : undefined} />
