@@ -22,7 +22,9 @@ import { buttonVariants } from "~/components/ui/button";
 import { service } from "~/service/config/http";
 
 type ProtocolVersion = "2022" | "2016" | "2011";
+type SIPTransport = "UDP" | "TCP";
 type Config = {
+  Transport: SIPTransport;
   Version: ProtocolVersion;
   Server: string;
   Platform: string;
@@ -267,6 +269,29 @@ export default function SimulatorView() {
                 rules={[{ required: true, pattern: /^[0-9]{20}$/ }]}
               >
                 <Input maxLength={20} inputMode="numeric" autoComplete="off" />
+              </Form.Item>
+              <Form.Item
+                label={label("SIP 注册传输", "SIP registration transport")}
+                htmlFor="simulator-sip-transport"
+                extra={label(
+                  "停止后可切换，仅影响 SIP 信令。",
+                  "Change while stopped; affects SIP signaling only.",
+                )}
+              >
+                <Select<SIPTransport>
+                  id="simulator-sip-transport"
+                  value={status?.Config.Transport ?? "UDP"}
+                  disabled={!status || busy || status.Running}
+                  onChange={(Transport) =>
+                    void operate(() =>
+                      service.put("/simulator/transport", { Transport }),
+                    )
+                  }
+                  options={[
+                    { value: "UDP", label: "UDP" },
+                    { value: "TCP", label: "TCP" },
+                  ]}
+                />
               </Form.Item>
               <Form.Item
                 label={label("国标协议版本", "GB28181 version")}
