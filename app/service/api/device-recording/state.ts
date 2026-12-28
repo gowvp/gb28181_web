@@ -12,6 +12,8 @@ export type DeviceRecordItem = {
   start: number;
   /** 段结束时间，Unix 秒 */
   end: number;
+  /** 录像类型（time/alarm/manual 等，GB/T 28181-2022 A.2.4.5；设备未回填时省略） */
+  type?: string;
 };
 
 /** 某一天的录像时段 */
@@ -30,10 +32,25 @@ export type DeviceRecords = {
   timenum: number;
   /** 按天分组的时段列表 */
   list: DeviceRecordDate[];
+  /** 本次检索的操作身份（回显请求提交的 query_id；未提交时由服务端生成），用于 /records/progress 轮询 */
+  query_id?: string;
+  /**
+   * 长窗口查询会被拆成多个时间分片串行下发；整体预算耗尽但已收到条目时，
+   * partial=true 表示清单不完整（慢设备/NVR 未按时答完全部分片）。
+   */
+  partial?: boolean;
+  /** 已收到的条目数（仅 partial 时返回） */
+  received?: number;
+  /** 设备声称的条目总数（仅 partial 时返回） */
+  sum_num?: number;
 };
 
-/** 录像类型：time=定时录像 event=事件录像 */
-export type DeviceRecordType = "time" | "event";
+/**
+ * 录像类型（GB/T 28181-2022 A.2.4.5 SourceID）：
+ * time=定时录像 alarm=报警录像 manual=手动录像 all=全部。
+ * event 为历史别名（后端已归一化为 alarm），不再用于新请求。
+ */
+export type DeviceRecordType = "time" | "alarm" | "manual" | "all" | "event";
 
 /** 设备录像目录查询参数 */
 export type QueryDeviceRecordsParams = {
@@ -43,6 +60,8 @@ export type QueryDeviceRecordsParams = {
   end_at: number;
   /** 录像类型，默认 time */
   type?: DeviceRecordType;
+  /** 本次检索的操作身份（客户端生成、同通道唯一），发起前即可用于进度轮询 */
+  query_id?: string;
 };
 
 /** 设备录像回放参数 */

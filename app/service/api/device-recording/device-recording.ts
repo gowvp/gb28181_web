@@ -1,3 +1,4 @@
+import type { GenericAbortSignal } from "axios";
 import { GET, POST } from "~/service/config/http";
 import type {
   DeviceDownloadTask,
@@ -16,18 +17,56 @@ export const deviceDownloadFilesKey = "deviceDownloadFiles";
 /**
  * 查询设备侧录像目录（GB28181 RecordInfo）
  *
- * 注意：这是同步 SIP 查询，设备不支持时后端会在 15 秒后返回 400。
+ * 后端行为（owl feat/record-search-v2 起）：
+ * - 超过 72h 的窗口自动拆成连续分片串行查询，整体预算约 45s；
+ * - 已收到条目但没答完时返回 200 + partial=true/received/sum_num（清单不完整，可缩小窗口重试）；
+ * - 设备完全无应答时返回 400 超时错误（多为不支持 RecordInfo，GB28181 选配）；
+ * - 设备应答"无录像"（SumNum=0）时返回 200 + 空清单。
  * 前端需给出明确的等待提示与"设备不支持"兜底文案。
  */
 export async function QueryDeviceRecords(
   channelId: string,
   params: QueryDeviceRecordsParams,
+  signal?: GenericAbortSignal,
 ) {
-  return await POST<DeviceRecords>(`/channels/${channelId}/records`, {
-    start_at: params.start_at,
-    end_at: params.end_at,
-    type: params.type ?? "time",
-  }, undefined, 30000); // 后端 15s 超时，留 30s 余量避免前端先超时
+  // 后端整个请求（含设备排队、SIP 发送、逐片等待与全部分片）共用同一份 45s 总预算，
+  // 前端超时必须大于该最大完成时间并留出传输/调度余量（55s），不能把各环节超时简单相加。
+  return await POST<DeviceRecords>(
+    `/channels/${channelId}/records`,
+    {
+      start_at: params.start_at,
+      end_at: params.end_at,
+      type: params.type ?? "time",
+      query_id: params.query_id,
+    },
+    signal,
+    55000,
+  );
+}
+
+/**
+ * 查询录像检索进度：query_id 为发起检索时客户端生成并提交的操作身份（同通道唯一），
+ * 检索发起即登记进度，因此等待 QueryDeviceRecords 返回期间即可轮询到本次任务的真实进度。
+ * state: queued/responding/done/failed。
+ */
+export async function GetDeviceRecordsProgress(
+  channelId: string,
+  queryId: string,
+  signal?: GenericAbortSignal,
+) {
+  return await GET<{
+    query_id?: string;
+    op?: string;
+    state?: "queued" | "responding" | "done" | "failed";
+    pages?: number;
+    items?: number;
+    sum_num?: number;
+    last_msg?: string;
+  }>(
+    `/channels/${channelId}/records/progress?query_id=${encodeURIComponent(queryId)}`,
+    undefined,
+    signal,
+  );
 }
 
 /**
@@ -99,9 +138,10 @@ export async function StopDeviceSession(channelId: string) {
   return await POST<{ msg: string }>(`/channels/${channelId}/stop`);
 }
 
-/** 录像类型选项 */
+/** 录像类型选项（取值对齐 GB/T 28181-2022 A.2.4.5；event 是旧别名，勿再下发） */
 export const RECORD_TYPE_OPTIONS: Array<{ label: string; value: DeviceRecordType }> = [
   { label: "定时录像", value: "time" },
-  { label: "事件录像", value: "event" },
+  { label: "报警录像", value: "alarm" },
+  { label: "全部录像", value: "all" },
 ];
 

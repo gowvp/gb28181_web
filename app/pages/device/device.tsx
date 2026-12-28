@@ -206,6 +206,7 @@ export default function DeviceView() {
   const options: { label: string; value: string }[] = [
     { label: t("common:preview"), value: "/nchannels" },
     { label: t("common:recordings"), value: "/playback" },
+    { label: t("common:device_recordings"), value: "/device-recording" },
     { label: t("common:management"), value: "/devices" },
   ];
 
