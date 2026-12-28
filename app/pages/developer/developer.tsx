@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Tag, Button as AntdButton } from "antd";
+import { Tag, Select, Button as AntdButton } from "antd";
 import type { TableProps } from "antd";
 import { Button, buttonVariants } from "~/components/ui/button";
 import dayjs from "dayjs";
@@ -46,6 +46,9 @@ export default function DeveloperView() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [name, setName] = useState("");
+  const [duration, setDuration] = useState<number>();
+  const [whitelist, setWhitelist] = useState("");
+  const [creating, setCreating] = useState(false);
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
@@ -58,19 +61,27 @@ export default function DeveloperView() {
   const refresh = () => qc.invalidateQueries({ queryKey: [findAPITokensKey] });
 
   const onCreate = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || !duration || creating) return;
+    setCreating(true);
     try {
-      const res = await CreateAPIToken(name.trim());
+      const expiresAt = new Date(Date.now() + duration * 86400000).toISOString();
+      const ips = whitelist.split(/[,，;；\s]+/).filter(Boolean);
+      const res = await CreateAPIToken(name.trim(), expiresAt, ips);
       const tok = res.data?.token;
       if (tok) {
         setCreatedToken(tok);
         setName("");
+        setDuration(undefined);
+        setWhitelist("");
         refresh();
       } else {
         toast.error(t("token_create_failed"));
       }
     } catch (err) {
-      toast.error(String((err as Error)?.message ?? err));
+      const response = err as { response?: {data?: {msg?: string}} };
+      toast.error(response.response?.data?.msg ?? t("token_create_failed"));
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -141,6 +152,13 @@ export default function DeveloperView() {
       revokeConfirm(record.id)
     );
 
+  const statusTag = (record: APITokenItem) =>
+    record.revoked ? <Tag>{t("token_status_revoked")}</Tag> :
+    record.expired ? <Tag>{t("token_status_expired")}</Tag> :
+    <Tag color="green">{t("token_status_active")}</Tag>;
+  const expires = (record: APITokenItem) => fmtTime(record.expires_at, t("token_legacy_no_expiry"));
+  const ipList = (record: APITokenItem) => record.ip_whitelist?.length ? record.ip_whitelist.join(", ") : t("token_ip_any");
+
   const columns: TableProps<APITokenItem>["columns"] = [
     { title: t("token_name"), dataIndex: "name", key: "name" },
     {
@@ -151,18 +169,9 @@ export default function DeveloperView() {
         <span className="font-mono text-[11.5px] text-slate-500">{v}</span>
       ),
     },
-    {
-      title: t("token_status"),
-      dataIndex: "revoked",
-      key: "revoked",
-      render: (revoked: boolean) =>
-        revoked ? (
-          <Tag>{t("token_status_revoked")}</Tag>
-        ) : (
-          <Tag color="green">{t("token_status_active")}</Tag>
-        ),
-    },
-    { title: t("token_call_count"), dataIndex: "call_count", key: "call_count" },
+    { title: t("token_status"), key: "status", render: (_, record) => statusTag(record) },
+    { title: t("token_expires_at"), key: "expires_at", render: (_,record) => expires(record) },
+    { title: t("token_ip_whitelist"), key: "ip_whitelist", render: (_,record) => <span className="break-all">{ipList(record)}</span> },
     {
       title: t("token_last_used"),
       dataIndex: "last_used_at",
@@ -200,11 +209,7 @@ export default function DeveloperView() {
               <span className="truncate text-[13px] font-medium text-slate-800">
                 {it.name}
               </span>
-              {it.revoked ? (
-                <Tag>{t("token_status_revoked")}</Tag>
-              ) : (
-                <Tag color="green">{t("token_status_active")}</Tag>
-              )}
+              {statusTag(it)}
             </div>
             {actionCell(it)}
           </div>
@@ -212,9 +217,8 @@ export default function DeveloperView() {
             {it.token_masked}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
-            <span>
-              {t("token_call_count")} {it.call_count}
-            </span>
+            <span>{t("token_expires_at")} {expires(it)}</span>
+            <span>{t("token_ip_whitelist")} {ipList(it)}</span>
             <span>
               {t("token_last_used")}{" "}
               {fmtTime(it.last_used_at, t("token_never_used"))}
@@ -294,7 +298,22 @@ export default function DeveloperView() {
                 onChange={(e) => setName(e.target.value)}
                 className="max-w-xs"
               />
-              <Button size="sm" onClick={onCreate}>
+              <Select
+                aria-label={t("token_expiry")}
+                placeholder={t("token_expiry")}
+                value={duration}
+                onChange={setDuration}
+                className="min-w-32"
+                options={[1,7,30,90,365].map(days => ({value:days,label:t("token_days",{count:days})}))}
+              />
+              <Input
+                aria-label={t("token_ip_whitelist")}
+                placeholder={t("token_ip_placeholder")}
+                value={whitelist}
+                onChange={(e) => setWhitelist(e.target.value)}
+                className="max-w-xs"
+              />
+              <Button size="sm" disabled={!name.trim() || !duration || creating} onClick={onCreate}>
                 {t("token_create")}
               </Button>
             </div>

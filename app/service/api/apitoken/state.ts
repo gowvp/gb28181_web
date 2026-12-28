@@ -8,8 +8,9 @@ export type APITokenItem = {
   name: string;
   /** 掩码令牌（如 owl-abcd****wxyz） */
   token_masked: string;
-  /** 调用量累计 */
-  call_count: number;
+  expires_at: string | null;
+  ip_whitelist: string[];
+  expired: boolean;
   /** 最后一次使用时间（null=从未使用） */
   last_used_at: string | null;
   created_at: string;
