@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ChevronDown, Copy, Loader2 } from "lucide-react";
 import * as React from "react";
@@ -15,7 +15,7 @@ import { usePlayerLayout } from "~/hooks/use-player-layout";
 import DeviceDetailView, {
   type DeviceDetailViewRef,
 } from "~/pages/channels/device";
-import { getMediaInfoKey, Play, StopPlay } from "~/service/api/channel/channel";
+import { Play, StopPlay } from "~/service/api/channel/channel";
 import { ErrorHandle } from "~/service/config/error";
 
 export interface PlayDrawerRef {
@@ -26,8 +26,8 @@ const PROTOCOLS_EXPANDED_KEY = "player_protocols_expanded";
 
 // 播放区与菜单区各自保留同高顶隙，使圆角下方仍能看出左右分区。
 const DRAWER_TOP_GAP = 17;
-// 等待新码流建立后再读取媒体信息，与实际播放的码流保持一致。
-const STREAM_MEDIA_INFO_DELAY_MS = 3000;
+// 每次播放请求独立标识，防止同一通道切流或重新打开时复用旧媒体信息。
+let nextPlayRequest = 0;
 
 // 旧版国标通道可能没有协议字段，仍然允许选择码流。
 function isGB28181Channel(type?: string) {
@@ -41,7 +41,6 @@ export default function PlayDrawer({
   ref: React.RefObject<PlayDrawerRef | null>;
 }) {
   const { t } = useTranslation("common");
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const deviceDetailRef = useRef<DeviceDetailViewRef>(null);
   const [actionBarPortal, setActionBarPortal] = useState<HTMLDivElement | null>(null);
@@ -52,6 +51,8 @@ export default function PlayDrawer({
   const [showSidebar, setShowSidebar] = useState(true);
   const [currentChannelId, setCurrentChannelId] = useState<string>("");
   const activeChannelId = useRef("");
+  const activePlayRequest = useRef(0);
+  const [mediaInfoSession, setMediaInfoSession] = useState<number | null>(null);
   const [currentChannelDeviceId, setCurrentChannelDeviceId] = useState<string>("");
   const [currentChannelName, setCurrentChannelName] = useState<string>("");
   const [currentChannelExt, setCurrentChannelExt] = useState<any>(undefined);
@@ -100,34 +101,40 @@ export default function PlayDrawer({
   // 不兼容的浏览器 WebRTCPlayer 内部会弹窗提示, 用户可手动切 FLV 兜底。
   const { mutate: playMutate, data: playData, isPending: playPending } = useMutation({
     // 切流时先停旧流，避免播放器继续使用同一通道的旧流。
-    async mutationFn({ id, sn, switching }: { id: string; sn?: 0 | 1; switching?: boolean }) {
+    async mutationFn({ id, sn, switching, requestId }: { id: string; sn?: 0 | 1; switching?: boolean; requestId: number }) {
       if (switching) {
         await StopPlay(id);
-        if (activeChannelId.current !== id) return;
+        if (activeChannelId.current !== id || activePlayRequest.current !== requestId) return;
         playRef.current?.destroy();
         setLink("");
       }
       return Play(id, sn);
     },
     // 只更新正在查看的通道，防止旧请求覆盖新通道的播放地址。
-    onSuccess(data, { id, sn, switching }) {
-      if (!data || activeChannelId.current !== id) return;
+    onSuccess(data, { id, sn, switching, requestId }) {
+      if (!data || activeChannelId.current !== id || activePlayRequest.current !== requestId) return;
       const item = data.data.items[0];
       const preferred = item?.webrtc || item?.["ws-flv"] || item?.flv || "";
       setLink(preferred);
       setSelectedProtocol(preferred === item?.webrtc ? "WebRTC" : "WS-FLV");
       playRef.current?.play(preferred);
-      if (switching && sn !== undefined) {
-        setStreamNumber(sn);
-        setTimeout(() => {
-          void queryClient.invalidateQueries({ queryKey: [getMediaInfoKey, id] });
-        }, STREAM_MEDIA_INFO_DELAY_MS);
-      }
+      if (switching && sn !== undefined) setStreamNumber(sn);
+      // Play 返回后再查询；RTSP/FLV/WebRTC 共用当前媒体源。
+      if (preferred) setMediaInfoSession(requestId);
     },
     onError: (error) => {
       ErrorHandle(error);
     },
   });
+
+  const clearMediaInfo = useCallback(() => {
+    activePlayRequest.current = ++nextPlayRequest;
+    setMediaInfoSession(null);
+  }, []);
+  const startPlay = useCallback((input: { id: string; sn?: 0 | 1; switching?: boolean }) => {
+    clearMediaInfo();
+    playMutate({ ...input, requestId: activePlayRequest.current });
+  }, [clearMediaInfo, playMutate]);
 
   React.useImperativeHandle(ref, () => ({
     open(item: any, options?: { hideSidebar?: boolean }) {
@@ -150,7 +157,9 @@ export default function PlayDrawer({
       // 其他类型仅在线时才触发播放
       if (item.type === "RTSP" || item.is_online !== false) {
         const sn = isGB28181Channel(item.type) ? streamNumber : undefined;
-        playMutate({ id: item.id, sn });
+        startPlay({ id: item.id, sn });
+      } else {
+        clearMediaInfo();
       }
       setOpen(true);
 
@@ -175,6 +184,7 @@ export default function PlayDrawer({
     setOpen(v);
     if (!v) {
       activeChannelId.current = "";
+      clearMediaInfo();
       playRef.current?.destroy();
     }
   };
@@ -201,9 +211,11 @@ export default function PlayDrawer({
 
     if (channel.type === "RTSP" || channel.is_online !== false) {
       const sn = isGB28181Channel(channel.type) ? streamNumber : undefined;
-      playMutate({ id: channel.id, sn });
+      startPlay({ id: channel.id, sn });
+    } else {
+      clearMediaInfo();
     }
-  }, [playMutate, streamNumber]);
+  }, [clearMediaInfo, startPlay, streamNumber]);
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -260,7 +272,7 @@ export default function PlayDrawer({
                         disabled={playPending}
                         onClick={() => {
                           if (sn !== streamNumber) {
-                            playMutate({ id: currentChannelId, sn, switching: true });
+                            startPlay({ id: currentChannelId, sn, switching: true });
                           }
                         }}
                         className={`h-6 rounded-full px-2.5 text-[11px] font-semibold disabled:cursor-wait ${
@@ -481,6 +493,8 @@ export default function PlayDrawer({
                 ref={deviceDetailRef}
                 actionBarPortal={actionBarPortal}
                 channelId={currentChannelId}
+                mediaInfoSession={open ? mediaInfoSession : null}
+                mediaInfoPending={open && playPending}
                 channelDeviceId={currentChannelDeviceId}
                 channelName={currentChannelName}
                 channelExt={currentChannelExt}

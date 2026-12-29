@@ -26,8 +26,6 @@ import {
   EnableAI,
   FindChannels,
   findChannelsKey,
-  GetMediaInfo,
-  getMediaInfoKey,
   type RecordMode,
   SetRecordMode,
 } from "~/service/api/channel/channel";
@@ -35,6 +33,7 @@ import type { Ext } from "~/service/api/channel/state";
 import { GetDevice, getDeviceKey } from "~/service/api/device/device";
 import { ErrorHandle } from "~/service/config/error";
 import { ChannelCardItem } from "./channels";
+import { mediaInfoQuery } from "./media-info-query";
 
 export interface DeviceDetailViewRef {
   showDetail: (deviceID: string) => void;
@@ -44,6 +43,8 @@ interface DeviceDetailViewProps {
   ref: React.RefObject<DeviceDetailViewRef | null>;
   actionBarPortal?: HTMLDivElement | null;
   channelId?: string;
+  mediaInfoSession: number | null;
+  mediaInfoPending: boolean;
   /** 设备侧通道编号 */
   channelDeviceId?: string;
   /** 当前通道名称 */
@@ -63,6 +64,8 @@ export default function DeviceDetailView({
   ref,
   actionBarPortal,
   channelId,
+  mediaInfoSession,
+  mediaInfoPending,
   channelDeviceId,
   channelName,
   channelExt,
@@ -327,7 +330,7 @@ export default function DeviceDetailView({
                   {channelName && <InfoRow label={t("common:channel_name")} value={channelName} />}
                   {channelDeviceId && <InfoRow label="ID" value={channelDeviceId} />}
                 </div>
-                <MediaInfoPanel channelId={channelId} />
+                <MediaInfoPanel channelId={channelId} session={mediaInfoSession} playPending={mediaInfoPending} />
               </div>
             )}
           </div>
@@ -382,16 +385,11 @@ export default function DeviceDetailView({
   );
 }
 
-function MediaInfoPanel({ channelId }: { channelId: string }) {
+function MediaInfoPanel({ channelId, session, playPending }: { channelId: string; session: number | null; playPending: boolean }) {
   const { t } = useTranslation("common");
-  const { data, isLoading, error } = useQuery({
-    queryKey: [getMediaInfoKey, channelId],
-    queryFn: () => GetMediaInfo(channelId),
-    enabled: !!channelId,
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, error } = useQuery(mediaInfoQuery(channelId, session));
 
-  if (isLoading) {
+  if (playPending || isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
         <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
@@ -419,16 +417,16 @@ function MediaInfoPanel({ channelId }: { channelId: string }) {
   return (
     <div className="space-y-3">
       {/* 流信息概要 */}
-      {(info.alive_second > 0 || info.reader_count > 0) && (
+      {(Number.isFinite(info.aliveSecond) || Number.isFinite(info.totalReaderCount)) && (
         <div className="flex flex-wrap gap-1.5">
-          {info.alive_second > 0 && (
+          {Number.isFinite(info.aliveSecond) && (
             <Badge variant="secondary" className="text-[11px] rounded-full h-[22px] px-2 py-0 font-medium bg-black/[0.04] text-[#424245]">
-              {t("alive")}: {info.alive_second}s
+              {t("alive")}: {info.aliveSecond}s
             </Badge>
           )}
-          {info.reader_count > 0 && (
+          {Number.isFinite(info.totalReaderCount) && (
             <Badge variant="secondary" className="text-[11px] rounded-full h-[22px] px-2 py-0 font-medium bg-black/[0.04] text-[#424245]">
-              {t("readers")}: {info.reader_count}
+              {t("readers")}: {info.totalReaderCount}
             </Badge>
           )}
         </div>

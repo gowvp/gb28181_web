@@ -140,14 +140,14 @@ export interface MediaInfoResponse {
   app: string;
   stream: string;
   schema: string;
-  reader_count: number;
-  total_reader_count: number;
-  alive_second: number;
-  origin_type_str: string;
+  readerCount: number;
+  totalReaderCount: number;
+  aliveSecond: number;
+  originTypeStr: string;
   tracks: MediaTrack[];
 }
 
 export const getMediaInfoKey = "getMediaInfo";
-export async function GetMediaInfo(channelId: string) {
-  return await GET<MediaInfoResponse>(`/channels/${channelId}/media_info`);
+export async function GetMediaInfo(channelId: string, signal?: AbortSignal) {
+  return await GET<MediaInfoResponse>(`/channels/${channelId}/media_info`, undefined, signal);
 }
