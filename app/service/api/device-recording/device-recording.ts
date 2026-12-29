@@ -3,6 +3,8 @@ import { GET, POST } from "~/service/config/http";
 import type {
   DeviceDownloadTask,
   DevicePlaybackParams,
+  DevicePlaybackControlParams,
+  DevicePlaybackControlResponse,
   DevicePlaybackResponse,
   DeviceRecordType,
   DeviceRecords,
@@ -82,6 +84,19 @@ export async function StartDevicePlayback(
     params,
     undefined,
     30000,
+  );
+}
+
+/** 在原回放 dialog 内发送 GB28181 INFO，不重新 INVITE 或停止播放器。 */
+export async function ControlDevicePlayback(
+  channelId: string,
+  params: DevicePlaybackControlParams,
+) {
+  return await POST<DevicePlaybackControlResponse>(
+    `/channels/${channelId}/playback/control`,
+    params,
+    undefined,
+    15000,
   );
 }
 

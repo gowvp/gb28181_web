@@ -10,11 +10,12 @@ import {
   Download,
   Loader2,
   Play,
+  Pause,
   Square,
 } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, DatePicker, Select, Tag, message } from "antd";
+import { Button, DatePicker, Select, Slider, Tag, message } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { GlassButton } from "~/components/ui/glass-button";
 import Player, { type PlayerRef } from "~/components/player/player";
@@ -27,6 +28,7 @@ import {
 import { GetToken } from "~/service/config/http";
 import {
   BuildDownloadFileUrl,
+  ControlDevicePlayback,
   GetDeviceDownloadTask,
   GetDeviceRecordsProgress,
   ListDeviceDownloadFiles,
@@ -40,6 +42,7 @@ import {
 } from "~/service/api/device-recording/device-recording";
 import type {
   DeviceDownloadTask,
+  DevicePlaybackControl,
   DeviceRecordDate,
   DeviceRecordItem,
   DeviceRecordType,
@@ -184,6 +187,30 @@ export default function DeviceRecordingDetailView() {
   const [playLink, setPlayLink] = useState<string>("");
   const [selectedSegment, setSelectedSegment] = useState<DeviceRecordItem | null>(null);
   const [playError, setPlayError] = useState<string>("");
+  // 控制状态只接受服务端确认，不以浏览器暂停或修改 playbackRate 冒充 SIP INFO。
+  const playbackIdentityRef = useRef<{ channel: string; session: string; stream: string } | null>(null);
+  const playbackGeneration = useRef(0);
+  const controlPendingRef = useRef(false);
+  const [controlReady, setControlReady] = useState(false);
+  const [controlBusy, setControlBusy] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [seekDraft, setSeekDraft] = useState(0);
+  const confirmedSeek = useRef(0);
+  const [controlError, setControlError] = useState("");
+  const resetControl = useCallback(() => {
+    playbackGeneration.current += 1;
+    playbackIdentityRef.current = null;
+    controlPendingRef.current = false;
+    setControlReady(false);
+    setControlBusy(false);
+    setPaused(false);
+    setSpeed(1);
+    setSeekDraft(0);
+    confirmedSeek.current = 0;
+    setControlError("");
+  }, []);
+
 
   const [downloadTask, setDownloadTask] = useState<DeviceDownloadTask | null>(null);
 
@@ -241,6 +268,7 @@ export default function DeviceRecordingDetailView() {
 
   /** 释放设备会话：离开页面或切换通道时必须调用 */
   const releaseSession = useCallback(async () => {
+    resetControl();
     if (!channelId) return;
     try {
       await StopDeviceSession(channelId);
@@ -251,13 +279,16 @@ export default function DeviceRecordingDetailView() {
     setPlayState("idle");
     setPlayLink("");
     setSelectedSegment(null);
-  }, [channelId]);
+  }, [channelId, resetControl]);
 
   // 卸载时释放会话 —— 否则设备侧 INVITE 会话长期占用；同时中止在途查询
   useEffect(() => {
     return () => {
       queryAbortRef.current?.abort();
       queryAbortRef.current = null;
+      playbackGeneration.current += 1;
+      playbackIdentityRef.current = null;
+      controlPendingRef.current = false;
       if (channelId) void StopDeviceSession(channelId).catch(() => {});
     };
   }, [channelId]);
@@ -386,7 +417,13 @@ export default function DeviceRecordingDetailView() {
   };
 
   const handlePlaySegment = async (seg: DeviceRecordItem) => {
-    if (!channelId) return;
+    if (!channelId || playState === "connecting" || controlPendingRef.current) return;
+    if (playState === "playing" && selectedSegment?.start === seg.start && selectedSegment?.end === seg.end && playbackIdentityRef.current) {
+      await handleControl({ action: "seek", position: 0 });
+      return;
+    }
+    resetControl();
+    const generation = playbackGeneration.current;
     setSelectedSegment(seg);
     setPlayState("connecting");
     setPlayError("");
@@ -395,15 +432,54 @@ export default function DeviceRecordingDetailView() {
         start_at: seg.start,
         end_at: seg.end,
       });
-      const item = (res as any)?.data?.items?.[0];
+      if (generation !== playbackGeneration.current) return;
+      const item = res.data.items?.[0];
       const link = devicePlaybackLink(item?.webrtc, window.location.href);
       if (!link) throw new Error("no play link");
+      if (res.data.session && res.data.stream) {
+        playbackIdentityRef.current = { channel: channelId, session: res.data.session, stream: res.data.stream };
+        setControlReady(true);
+      }
       setPlayLink(link);
       playerRef.current?.play(link);
       setPlayState("playing");
     } catch (err: any) {
+      if (generation !== playbackGeneration.current) return;
       setPlayState("failed");
       setPlayError(String(err?.response?.data?.msg || err?.message || t("playback_failed")));
+    }
+  };
+
+  const handleControl = async (action: DevicePlaybackControl) => {
+    const identity = playbackIdentityRef.current;
+    if (!identity || controlPendingRef.current || playState !== "playing") return;
+    const generation = playbackGeneration.current;
+    controlPendingRef.current = true;
+    setControlBusy(true);
+    setControlError("");
+    try {
+      const { data } = await ControlDevicePlayback(identity.channel, {
+        ...action,
+        session: identity.session,
+      });
+      if (generation !== playbackGeneration.current) return;
+      if (data.session !== identity.session || data.stream !== identity.stream)
+        throw new Error(t("device_playback_control_stale"));
+      setPaused(data.paused);
+      setSpeed(data.speed);
+      if (typeof data.position === "number") {
+        confirmedSeek.current = data.position;
+        setSeekDraft(data.position);
+      }
+    } catch (err: any) {
+      if (generation !== playbackGeneration.current) return;
+      if (action.action === "seek") setSeekDraft(confirmedSeek.current);
+      setControlError(String(err?.response?.data?.msg || err?.message || t("device_playback_control_failed")));
+    } finally {
+      if (generation === playbackGeneration.current) {
+        controlPendingRef.current = false;
+        setControlBusy(false);
+      }
     }
   };
 
@@ -461,6 +537,7 @@ export default function DeviceRecordingDetailView() {
 
             <div className="grid flex-1 gap-3 lg:grid-cols-[minmax(220px,320px)_auto_auto_auto]">
               <Select
+                disabled={controlBusy || playState === "connecting"}
                 value={channelId || undefined}
                 onChange={(v) => {
                   void releaseSession();
@@ -526,7 +603,7 @@ export default function DeviceRecordingDetailView() {
 
               <GlassButton
                 onClick={handleQuery}
-                disabled={!channelId || queryState === "querying"}
+                disabled={!channelId || queryState === "querying" || controlBusy || playState === "connecting"}
               >
                 {queryState === "querying" ? (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -589,6 +666,47 @@ export default function DeviceRecordingDetailView() {
             </div>
           )}
         </div>
+
+        {playState === "playing" && controlReady && selectedSegment && (
+          <section aria-label={t("device_playback_control")} className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                size="middle"
+                disabled={controlBusy}
+                icon={paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                onClick={() => void handleControl({ action: paused ? "resume" : "pause" })}
+              >
+                {t(paused ? "device_playback_resume" : "device_playback_pause")}
+              </Button>
+              <Select<number>
+                aria-label={t("playback_speed")}
+                size="middle"
+                disabled={controlBusy}
+                value={speed}
+                options={[0.25, 0.5, 1, 2, 4, 8].map((v) => ({ value: v, label: `${v}×` }))}
+                onChange={(value) => void handleControl({ action: "speed", speed: value })}
+                className="min-w-24"
+              />
+              <label className="flex min-w-[180px] flex-1 items-center gap-3 text-xs text-gray-600">
+                {t("device_playback_seek")}
+                <Slider
+                  ariaLabelForHandle={t("device_playback_seek")}
+                  disabled={controlBusy}
+                  min={0}
+                  max={Math.max(0, selectedSegment.end - selectedSegment.start - 1)}
+                  step={1}
+                  value={seekDraft}
+                  onChange={setSeekDraft}
+                  onChangeComplete={(value) => void handleControl({ action: "seek", position: value })}
+                  tooltip={{ formatter: (value) => fmtClock(selectedSegment.start + (value ?? 0)) }}
+                  className="min-w-20 flex-1"
+                />
+                <span className="tabular-nums">{fmtClock(selectedSegment.start + seekDraft)}</span>
+              </label>
+            </div>
+            {controlError && <p role="alert" className="text-xs text-destructive">{controlError}</p>}
+          </section>
+        )}
 
         {/* 时间轴 + 结果 */}
         <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
@@ -735,6 +853,7 @@ export default function DeviceRecordingDetailView() {
                       )}
                       style={{ left: `${left}%`, width: `max(${width}%, 2px)` }}
                       title={`${fmtClock(seg.start)} - ${fmtClock(seg.end)} · ${t(meta.labelKey)}`}
+                      disabled={controlBusy || playState === "connecting"}
                       onClick={() => void handlePlaySegment(seg)}
                     />
                   );
@@ -752,6 +871,7 @@ export default function DeviceRecordingDetailView() {
                       "flex cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-[13px] hover:bg-gray-50",
                       selectedSegment?.start === seg.start && "bg-blue-50",
                     )}
+                    aria-disabled={controlBusy || playState === "connecting"}
                     onClick={() => void handlePlaySegment(seg)}
                   >
                     <span className="flex items-center gap-2 text-gray-700">

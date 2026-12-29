@@ -76,6 +76,8 @@ export type DevicePlaybackParams = {
 export type DevicePlaybackResponse = {
   app: string;
   stream: string;
+  /** 不透明回放会话身份；控制请求必须携带，以免旧页面控制新会话。 */
+  session: string;
   items: Array<{
     flv: string;
     rtmp: string;
@@ -84,6 +86,22 @@ export type DevicePlaybackResponse = {
     webrtc?: string;
     hls?: string;
   }>;
+};
+
+export type DevicePlaybackControl =
+  | { action: "pause" | "resume" }
+  | { action: "seek"; position: number }
+  | { action: "speed"; speed: number };
+
+export type DevicePlaybackControlParams = DevicePlaybackControl & { session: string };
+
+export type DevicePlaybackControlResponse = {
+  stream: string;
+  session: string;
+  paused: boolean;
+  speed: number;
+  /** 仅 seek 成功时返回确认位置（相对初次回放 StartAt 的秒数）。 */
+  position?: number;
 };
 
 /** 设备录像下载参数 */

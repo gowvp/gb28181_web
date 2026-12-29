@@ -485,5 +485,11 @@
   "receive_address_lan": "内网",
   "receive_address_public": "公网出口",
   "receive_address_loading": "正在获取地址…",
-  "receive_address_empty": "暂无可选地址，可手动填写"
+  "receive_address_empty": "暂无可选地址，可手动填写",
+  "device_playback_control": "回放控制",
+  "device_playback_pause": "暂停",
+  "device_playback_resume": "继续",
+  "device_playback_seek": "跳转位置",
+  "device_playback_control_failed": "回放控制失败",
+  "device_playback_control_stale": "回放会话已变化"
 }

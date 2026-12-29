@@ -486,5 +486,11 @@
   "receive_address_lan": "LAN",
   "receive_address_public": "Public egress",
   "receive_address_loading": "Loading addresses…",
-  "receive_address_empty": "No suggestions; enter an address manually"
+  "receive_address_empty": "No suggestions; enter an address manually",
+  "device_playback_control": "Playback controls",
+  "device_playback_pause": "Pause",
+  "device_playback_resume": "Resume",
+  "device_playback_seek": "Seek",
+  "device_playback_control_failed": "Playback control failed",
+  "device_playback_control_stale": "Playback session changed"
 }
