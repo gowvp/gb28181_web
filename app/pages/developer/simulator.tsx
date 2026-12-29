@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ConfigProvider, Form, Input, Modal, Popconfirm, Radio as AntRadio, Select } from "antd";
+import {
+  ConfigProvider,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Popconfirm,
+  Radio as AntRadio,
+  Select,
+} from "antd";
 import {
   Check,
   Layers3,
+  MapPin,
+  Settings2,
   Power,
   LoaderCircle,
   Plus,
@@ -31,7 +42,53 @@ type Config = {
   Device: string;
   Password: string;
 };
-type EditableConfig = Pick<Config, "Device" | "Password">;
+type EditableConfig = Pick<
+  Config,
+  "Server" | "Platform" | "Device" | "Password"
+> & { Local: boolean };
+type Position = {
+  longitude: number;
+  latitude: number;
+  speed: number;
+  direction: number;
+  altitude: number;
+};
+type BasicParameters = {
+  name: string;
+  expiration: number;
+  heartbeat_interval: number;
+  heartbeat_count: number;
+};
+type PTZState = {
+  channel_id: string;
+  pan: number;
+  tilt: number;
+  zoom: number;
+  pan_speed: number;
+  tilt_speed: number;
+  zoom_speed: number;
+  presets?: {
+    id: number;
+    name: string;
+    pan: number;
+    tilt: number;
+    zoom: number;
+  }[];
+  cruise?: {
+    id: number;
+    name: string;
+    points: number[];
+    speed: number;
+    stay_time: number;
+  }[];
+  home?: { enabled: number; reset_time: number; preset_index: number };
+  active_cruise: number;
+};
+type Subscription = {
+  kind: string;
+  target: string;
+  expires_at: string | number;
+};
 type Channel = { ID: string; Name: string; Online: boolean };
 type Status = {
   Config: Config;
@@ -43,6 +100,13 @@ type Status = {
   Source: string;
   Streams: number;
   HasPassword: boolean;
+  Local: boolean;
+  DefaultServer: string;
+  DefaultPlatform: string;
+  position?: Position;
+  basic?: BasicParameters;
+  ptz?: PTZState[];
+  subscriptions?: Subscription[] | null;
 };
 type ChannelEdit = { Event: "ADD" | "UPDATE"; ID?: string; Name?: string };
 
@@ -77,12 +141,96 @@ const simulatorTheme = {
 };
 
 // 将视频、通道和连接状态放在同一页，便于对照信令排查注册问题。
+function PTZDetails({
+  state,
+  label,
+}: {
+  state: PTZState;
+  label: (zh: string, en: string) => string;
+}) {
+  return (
+    <details className="w-full rounded-md border border-border px-3 py-2 text-xs">
+      <summary className="cursor-pointer font-medium text-foreground">
+        {label("云台", "PTZ")} · {label("水平", "Pan")} {state.pan} ·{" "}
+        {label("垂直", "Tilt")} {state.tilt} · {label("变倍", "Zoom")}{" "}
+        {state.zoom}
+      </summary>
+      <dl className="mt-3 grid grid-cols-2 gap-2 text-muted-foreground sm:grid-cols-3">
+        <div>
+          {label("水平速度", "Pan speed")}{" "}
+          <b className="text-foreground">{state.pan_speed}</b>
+        </div>
+        <div>
+          {label("垂直速度", "Tilt speed")}{" "}
+          <b className="text-foreground">{state.tilt_speed}</b>
+        </div>
+        <div>
+          {label("变倍速度", "Zoom speed")}{" "}
+          <b className="text-foreground">{state.zoom_speed}</b>
+        </div>
+        <div>
+          {label("巡航", "Cruise")}{" "}
+          <b className="text-foreground">{state.active_cruise || "—"}</b>
+        </div>
+        <div>
+          {label("看守位", "Home position")}{" "}
+          <b className="text-foreground">
+            {state.home?.enabled
+              ? state.home.preset_index
+              : label("关闭", "Off")}
+          </b>
+        </div>
+        {Boolean(state.home?.enabled) && (
+          <div>
+            {label("守望时间 (秒)", "Reset time (s)")}{" "}
+            <b className="text-foreground">{state.home?.reset_time}</b>
+          </div>
+        )}
+      </dl>
+      {!!state.presets?.length && (
+        <ul className="mt-2 divide-y divide-border border-t border-border">
+          {state.presets.map((preset) => (
+            <li key={preset.id} className="flex flex-wrap gap-2 py-1">
+              <b>
+                {label("预置位", "Preset")} {preset.id} {preset.name}
+              </b>
+              <span className="text-muted-foreground">
+                {preset.pan} / {preset.tilt} / {preset.zoom}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!!state.cruise?.length && (
+        <ul className="mt-2 divide-y divide-border border-t border-border">
+          {state.cruise.map((route) => (
+            <li key={route.id} className="flex flex-wrap gap-2 py-1">
+              <b>
+                {label("巡航", "Cruise")} {route.id} {route.name}
+              </b>
+              <span>{route.points?.join(" → ") || "—"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}
+
 export default function SimulatorView() {
   const { i18n } = useTranslation();
   const label = (zh: string, en: string) =>
     i18n.language.startsWith("zh") ? zh : en;
   const [form] = Form.useForm<EditableConfig>();
   const [channelForm] = Form.useForm<Channel>();
+  const [positionForm] = Form.useForm<Position>();
+  const local = Form.useWatch("Local", form) ?? true;
+  const server = Form.useWatch("Server", form);
+  const platform = Form.useWatch("Platform", form);
+  const externalDraft = useRef<Pick<Config, "Server" | "Platform"> | undefined>(
+    undefined,
+  );
+  const positionDirty = useRef(false);
   const [status, setStatus] = useState<Status>();
   const [editor, setEditor] = useState<ChannelEdit>();
   const [busy, setBusy] = useState(false);
@@ -94,6 +242,11 @@ export default function SimulatorView() {
   const channels = status?.Channels ?? [];
   const hasVideo = Boolean(status?.Source);
   const hasChannel = channels.length > 0;
+  const sameTarget =
+    !!status &&
+    local === (status.Local !== false) &&
+    server?.trim() === status.Config.Server &&
+    platform?.trim() === status.Config.Platform;
   const canEditVideo = Boolean(status && !busy && !status.Running);
 
   useEffect(() => {
@@ -104,7 +257,14 @@ export default function SimulatorView() {
         const { data } = await service.get<Status>("/simulator");
         if (!active) return;
         if (!unsaved.current)
-          form.setFieldsValue({ Device: data.Config.Device });
+          form.setFieldsValue({
+            Local: data.Local !== false,
+            Server: data.Config.Server,
+            Platform: data.Config.Platform,
+            Device: data.Config.Device,
+          });
+        if (!positionDirty.current && data.position)
+          positionForm.setFieldsValue(data.position);
         setStatus(data);
       } catch (err) {
         if (active) setError(message(err));
@@ -116,15 +276,24 @@ export default function SimulatorView() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [busy, form]);
+  }, [busy, form, positionForm]);
 
   async function saveConfig(values: EditableConfig) {
     const input = {
+      Local: values.Local,
+      ...(values.Local
+        ? {}
+        : { Server: values.Server.trim(), Platform: values.Platform.trim() }),
       Device: values.Device.trim(),
       Password: values.Password || undefined,
     };
     const result = await service.put<Status>("/simulator/config", input);
-    form.setFieldValue("Password", "");
+    form.setFieldsValue({
+      Password: "",
+      Server: result.data.Config.Server,
+      Platform: result.data.Config.Platform,
+      Local: result.data.Local !== false,
+    });
     unsaved.current = false;
     return result;
   }
@@ -259,18 +428,70 @@ export default function SimulatorView() {
               layout="vertical"
               disabled={!status || busy || status.Running}
               className="flex flex-1 flex-col"
-              onValuesChange={() => {
+              initialValues={{ Local: true }}
+              onValuesChange={(changed, values) => {
                 unsaved.current = true;
+                if (
+                  "Local" in changed ||
+                  "Server" in changed ||
+                  "Platform" in changed
+                )
+                  form.setFieldValue("Password", "");
+                if ("Local" in changed && status) {
+                  if (changed.Local) {
+                    externalDraft.current = {
+                      Server: values.Server,
+                      Platform: values.Platform,
+                    };
+                    form.setFieldsValue({
+                      Server: status.DefaultServer || status.Config.Server,
+                      Platform:
+                        status.DefaultPlatform || status.Config.Platform,
+                    });
+                  } else if (externalDraft.current)
+                    form.setFieldsValue(externalDraft.current);
+                }
               }}
               onFinish={(values) => operate(() => saveConfig(values))}
             >
               <Form.Item
-                label={label("本机平台地址", "Local platform address")}
+                label={label("注册平台", "Registration platform")}
+                name="Local"
               >
-                <Input value={status?.Config.Server ?? ""} readOnly />
+                <AntRadio.Group
+                  buttonStyle="outline"
+                  className="[&_.ant-radio-button-wrapper-checked.ant-radio-button-wrapper-disabled]:!z-10 [&_.ant-radio-button-wrapper-checked.ant-radio-button-wrapper-disabled]:!border-muted-foreground"
+                >
+                  <AntRadio.Button value={true}>
+                    {label("本机", "Local")}
+                  </AntRadio.Button>
+                  <AntRadio.Button value={false}>
+                    {label("外部", "External")}
+                  </AntRadio.Button>
+                </AntRadio.Group>
               </Form.Item>
-              <Form.Item label={label("平台国标编号", "Platform ID")}>
-                <Input value={status?.Config.Platform ?? ""} readOnly />
+              <Form.Item
+                label={label("平台地址和端口", "Platform address and port")}
+                name="Server"
+                rules={[{ required: true }]}
+              >
+                <Input
+                  readOnly={local}
+                  placeholder="127.0.0.1:15060"
+                  autoComplete="off"
+                />
+              </Form.Item>
+              <Form.Item
+                label={label("平台国标编号", "Platform ID")}
+                name="Platform"
+                rules={[{ required: true, pattern: /^[0-9]{20}$/ }]}
+              >
+                <Input
+                  readOnly={local}
+                  maxLength={20}
+                  inputMode="numeric"
+                  autoComplete="off"
+                />
               </Form.Item>
               <Form.Item
                 label={label("模拟设备编号", "Simulated device ID")}
@@ -328,7 +549,7 @@ export default function SimulatorView() {
                 <Input.Password
                   autoComplete="new-password"
                   placeholder={
-                    status?.HasPassword
+                    status?.HasPassword && sameTarget
                       ? label("已保存，留空不改", "Saved; leave blank to keep")
                       : label("请输入注册密码", "Enter SIP password")
                   }
@@ -533,6 +754,19 @@ export default function SimulatorView() {
                           </button>
                         </Popconfirm>
                       </div>
+
+                      {status?.ptz?.find(
+                        (state) => state.channel_id === row.ID,
+                      ) && (
+                        <PTZDetails
+                          state={
+                            status.ptz.find(
+                              (state) => state.channel_id === row.ID,
+                            )!
+                          }
+                          label={label}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -546,6 +780,149 @@ export default function SimulatorView() {
               )}
             </section>
 
+            {status?.position && (
+              <section
+                className={panel}
+                aria-labelledby="simulator-position-title"
+              >
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 id="simulator-position-title" className={heading}>
+                    <MapPin className={icon} aria-hidden="true" />
+                    {label("移动位置", "Mobile position")}
+                  </h2>
+                  {status.subscriptions !== undefined && (
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-xs font-medium ${status.subscriptions?.some((row) => row.kind === "MobilePosition") ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}
+                    >
+                      {status.subscriptions?.some(
+                        (row) => row.kind === "MobilePosition",
+                      )
+                        ? label("已订阅", "Subscribed")
+                        : label("未订阅", "Not subscribed")}
+                    </span>
+                  )}
+                </div>
+                <Form
+                  form={positionForm}
+                  layout="vertical"
+                  disabled={busy}
+                  onValuesChange={() => {
+                    positionDirty.current = true;
+                  }}
+                  onFinish={(values) =>
+                    operate(async () => {
+                      const result = await service.put<Status>(
+                        "/simulator/position",
+                        values,
+                      );
+                      positionDirty.current = false;
+                      if (result.data.position)
+                        positionForm.setFieldsValue(result.data.position);
+                      return result;
+                    })
+                  }
+                >
+                  <div className="grid gap-x-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {(
+                      [
+                        [
+                          "longitude",
+                          label("经度", "Longitude"),
+                          -180,
+                          180,
+                          0.000001,
+                        ],
+                        [
+                          "latitude",
+                          label("纬度", "Latitude"),
+                          -90,
+                          90,
+                          0.000001,
+                        ],
+                        [
+                          "speed",
+                          label("速度 (km/h)", "Speed (km/h)"),
+                          0,
+                          1000,
+                          0.1,
+                        ],
+                        [
+                          "direction",
+                          label("方向 (°)", "Direction (°)"),
+                          0,
+                          359.9999,
+                          0.1,
+                        ],
+                        [
+                          "altitude",
+                          label("海拔 (m)", "Altitude (m)"),
+                          -12000,
+                          100000,
+                          0.1,
+                        ],
+                      ] as const
+                    ).map(([field, title, min, max, step]) => (
+                      <Form.Item
+                        key={field}
+                        name={field}
+                        label={title}
+                        rules={[{ required: true, type: "number", min, max }]}
+                      >
+                        <InputNumber
+                          min={min}
+                          max={max}
+                          step={step}
+                          className="!w-full"
+                        />
+                      </Form.Item>
+                    ))}
+                  </div>
+                  <button type="submit" disabled={busy} className={secondary}>
+                    {label("更新位置", "Update position")}
+                  </button>
+                </Form>
+              </section>
+            )}
+            {status?.basic && (
+              <section
+                className={panel}
+                aria-labelledby="simulator-basic-title"
+              >
+                <h2 id="simulator-basic-title" className={`${heading} mb-3`}>
+                  <Settings2 className={icon} aria-hidden="true" />
+                  {label("设备参数", "Device parameters")}
+                </h2>
+                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {(
+                    [
+                      [
+                        label("设备名称", "Device name"),
+                        status.basic.name || "—",
+                      ],
+                      [
+                        label("注册有效期 (秒)", "Expires (s)"),
+                        status.basic.expiration,
+                      ],
+                      [
+                        label("心跳间隔 (秒)", "Heartbeat (s)"),
+                        status.basic.heartbeat_interval,
+                      ],
+                      [
+                        label("心跳次数", "Heartbeat count"),
+                        status.basic.heartbeat_count,
+                      ],
+                    ] as const
+                  ).map(([name, value]) => (
+                    <div key={name} className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">{name}</dt>
+                      <dd className="mt-1 break-all text-sm font-medium tabular-nums">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
             <section
               className={`${panel} flex flex-col`}
               aria-labelledby="simulator-log-title"
