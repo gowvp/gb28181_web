@@ -18,6 +18,7 @@ import { Button, DatePicker, Select, Tag, message } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { GlassButton } from "~/components/ui/glass-button";
 import Player, { type PlayerRef } from "~/components/player/player";
+import { devicePlaybackLink } from "./playback-link";
 import { cn } from "~/lib/utils";
 import {
   FindDevicesChannels,
@@ -395,7 +396,7 @@ export default function DeviceRecordingDetailView() {
         end_at: seg.end,
       });
       const item = (res as any)?.data?.items?.[0];
-      const link = item?.webrtc ? `webrtc:${item.webrtc}` : item?.ws_flv || item?.flv || "";
+      const link = devicePlaybackLink(item?.webrtc, window.location.href);
       if (!link) throw new Error("no play link");
       setPlayLink(link);
       playerRef.current?.play(link);
