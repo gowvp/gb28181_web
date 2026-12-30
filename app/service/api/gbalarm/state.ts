@@ -19,6 +19,8 @@ export type GBAlarm = {
   longitude: string;
   /** 纬度 */
   latitude: string;
+  /** 报警描述（设备上报，如 Local Channel05 Motion） */
+  alarm_description: string;
   /** 扩展报警类型（取值随报警方式变化，见标准 A.2.5.3） */
   alarm_type: string;
   /** 报警类型参数 */

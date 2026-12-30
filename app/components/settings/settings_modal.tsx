@@ -1,9 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { Info, KeyRound, Radio, Settings, SlidersHorizontal } from "lucide-react";
+import { BellRing, Info, KeyRound, Radio, Settings, SlidersHorizontal } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { NetworkModalShell } from "~/components/network/network_modal_shell";
 import AboutSettings from "./about_settings";
 import AccountSettings from "./account_settings";
+import AlarmSettings from "./alarm_settings";
 import GeneralSettings from "./general_settings";
 import StreamSettings from "./stream_settings";
 
@@ -11,6 +12,7 @@ import StreamSettings from "./stream_settings";
 const menuItems = [
   { key: "account" as const, label: "settings_account", icon: KeyRound },
   { key: "stream" as const, label: "settings_stream", icon: Radio },
+  { key: "alarm" as const, label: "settings_alarm", icon: BellRing },
   { key: "general" as const, label: "settings_general", icon: SlidersHorizontal },
   { key: "about" as const, label: "settings_about", icon: Info },
 ];
@@ -78,6 +80,7 @@ export default function SettingsModal({
         <div className="flex-1 p-5.5 overflow-y-auto">
           {activeKey === "account" && <AccountSettings onClose={onClose} />}
           {activeKey === "stream" && <StreamSettings />}
+          {activeKey === "alarm" && <AlarmSettings />}
           {activeKey === "general" && <GeneralSettings />}
           {activeKey === "about" && <AboutSettings />}
         </div>
