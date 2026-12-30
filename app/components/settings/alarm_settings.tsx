@@ -112,6 +112,11 @@ export default function AlarmSettings() {
     update(channel === "site" ? { site: next } : { webhook: next });
   };
 
+  const beforeDay = policy.retention_before
+    ? dayjs(policy.retention_before)
+    : null;
+  const retentionBeforeValid = !!beforeDay && beforeDay.isValid();
+
   const channelBlock = (channel: "site" | "webhook") => {
     const selected = policy[channel].priorities;
     return (
@@ -306,9 +311,7 @@ export default function AlarmSettings() {
         {policy.retention_mode === "before" && (
           <div className="mt-2">
             <DatePicker
-              value={
-                policy.retention_before ? dayjs(policy.retention_before) : null
-              }
+              value={retentionBeforeValid ? beforeDay : null}
               format="YYYY-MM-DD"
               disabledDate={(d) => !!d && d.isAfter(dayjs(), "day")}
               onChange={(d) =>
@@ -330,7 +333,7 @@ export default function AlarmSettings() {
           loading={isPending || isFetching}
           disabled={
             !dirty ||
-            (policy.retention_mode === "before" && !policy.retention_before)
+            (policy.retention_mode === "before" && !retentionBeforeValid)
           }
           onClick={() => save(policy)}
         >

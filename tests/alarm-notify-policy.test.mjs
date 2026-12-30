@@ -70,11 +70,23 @@ test("空级别数组表示该通道不通知任何级别（不被默认值覆�
   assert.deepEqual([...p.site.priorities], []);
 });
 
-test("历史清理策略：默认保留最近 100 天，支持按天/指定日期/关闭与旧版兼容", () => {
+test("历史清理策略：默认关闭，支持按天/指定日期与旧版兼容", () => {
   const p = mod.parseAlarmNotifyPolicy("");
-  assert.equal(p.retention_mode, "days");
+  assert.equal(p.retention_mode, "off");
   assert.equal(p.retention_days, 100);
   assert.equal(p.retention_before, "");
+
+  // 旧配置只有 retain_days、没有启用标记：不得开启清理
+  const oldLive = mod.parseAlarmNotifyPolicy(
+    JSON.stringify({ enabled: true, priorities: ["1", "2"], retain_days: 30 }),
+  );
+  assert.equal(oldLive.retention_mode, "off");
+
+  // 超大天数钳制到上限，避免时间计算溢出
+  const huge = mod.parseAlarmNotifyPolicy(
+    JSON.stringify({ retention_mode: "days", retention_days: 999999999 }),
+  );
+  assert.equal(huge.retention_days, 3650);
 
   const byDate = mod.parseAlarmNotifyPolicy(
     JSON.stringify({
@@ -106,10 +118,10 @@ test("历史清理策略：默认保留最近 100 天，支持按天/指定日�
   );
   assert.equal(legacyOff.retention_mode, "off");
 
-  // 非法模式回落默认（保留 100 天）
+  // 非法模式回落默认（关闭）
   const bad = mod.parseAlarmNotifyPolicy(
     JSON.stringify({ retention_mode: "weird" }),
   );
-  assert.equal(bad.retention_mode, "days");
+  assert.equal(bad.retention_mode, "off");
   assert.equal(bad.retention_days, 100);
 });

@@ -41,7 +41,8 @@ export function defaultAlarmNotifyPolicy(): AlarmNotifyPolicy {
     dedupe_seconds: 10,
     quiet_start: "",
     quiet_end: "",
-    retention_mode: "days",
+    // 默认不自动清理：必须在设置中显式选择清理模式
+    retention_mode: "off",
     retention_days: 100,
     retention_before: "",
   };
@@ -95,9 +96,15 @@ export function parseAlarmNotifyPolicy(ext?: string): AlarmNotifyPolicy {
   } else if (typeof raw.retention_enabled === "boolean") {
     // 兼容旧版 retention_enabled/retain_days
     if (raw.retention_enabled) {
-      out.retention_mode = "days";
-      if (typeof raw.retain_days === "number" && raw.retain_days > 0) {
-        out.retention_days = raw.retain_days;
+      const days =
+        typeof raw.retain_days === "number" && raw.retain_days > 0
+          ? raw.retain_days
+          : out.retention_days;
+      if (days > 0) {
+        out.retention_mode = "days";
+        out.retention_days = days;
+      } else {
+        out.retention_mode = "off";
       }
     } else {
       out.retention_mode = "off";
