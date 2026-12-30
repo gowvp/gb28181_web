@@ -515,5 +515,13 @@
   "alarm_notify_quiet_hours": "免打扰时段",
   "alarm_notify_save": "保存",
   "alarm_notify_saved": "报警通知设置已保存",
-  "alarm_notify_unsaved": "有未保存的修改"
+  "alarm_notify_unsaved": "有未保存的修改",
+  "alarm_notify_retention": "历史告警清理",
+  "alarm_notify_retention_days": "保留最近",
+  "alarm_notify_retention_before": "清理指定日期之前",
+  "alarm_notify_retention_off": "不自动清理",
+  "alarm_notify_retention_days_option": "{{days}} 天",
+  "alarm_notify_retention_custom": "自定义",
+  "alarm_notify_retention_days_unit": "天",
+  "alarm_notify_retention_hint": "每小时执行一次；清理后不可恢复。"
 }

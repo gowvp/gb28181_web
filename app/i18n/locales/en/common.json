@@ -516,5 +516,13 @@
   "alarm_notify_quiet_hours": "Quiet hours",
   "alarm_notify_save": "Save",
   "alarm_notify_saved": "Alarm notification settings saved",
-  "alarm_notify_unsaved": "Unsaved changes"
+  "alarm_notify_unsaved": "Unsaved changes",
+  "alarm_notify_retention": "Alarm history cleanup",
+  "alarm_notify_retention_days": "Keep recent",
+  "alarm_notify_retention_before": "Purge before date",
+  "alarm_notify_retention_off": "Do not auto-clean",
+  "alarm_notify_retention_days_option": "{{days}} days",
+  "alarm_notify_retention_custom": "Custom",
+  "alarm_notify_retention_days_unit": "days",
+  "alarm_notify_retention_hint": "Runs hourly; deleted alarms cannot be recovered."
 }

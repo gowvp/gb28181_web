@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Checkbox, Input, InputNumber, Switch } from "antd";
+import {
+  Button,
+  Checkbox,
+  DatePicker,
+  Input,
+  InputNumber,
+  Radio,
+  Select,
+  Switch,
+} from "antd";
+import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toastSuccess } from "~/components/xui/toast";
@@ -14,6 +24,8 @@ import {
   type AlarmNotifyPolicy,
   defaultAlarmNotifyPolicy,
   parseAlarmNotifyPolicy,
+  RETENTION_DAY_PRESETS,
+  type RetentionMode,
 } from "~/pages/alerts/alarm-notify-policy";
 import {
   GetMetadata,
@@ -41,6 +53,7 @@ export default function AlarmSettings() {
     defaultAlarmNotifyPolicy,
   );
   const [dirty, setDirty] = useState(false);
+  const [customDays, setCustomDays] = useState(false);
 
   const { data, isFetching } = useQuery({
     queryKey: [getMetadataKey, ALARM_NOTIFY_POLICY_KEY],
@@ -51,7 +64,13 @@ export default function AlarmSettings() {
   useEffect(() => {
     if (dirty) return;
     if (data?.data?.ext !== undefined) {
-      setPolicy(parseAlarmNotifyPolicy(data.data.ext));
+      const parsed = parseAlarmNotifyPolicy(data.data.ext);
+      setPolicy(parsed);
+      setCustomDays(
+        !(RETENTION_DAY_PRESETS as readonly number[]).includes(
+          parsed.retention_days,
+        ),
+      );
     }
   }, [data, dirty]);
 
@@ -230,11 +249,89 @@ export default function AlarmSettings() {
         </div>
       </div>
 
+      <div className="py-2 border-b border-slate-100">
+        <div className="text-sm font-medium text-gray-900 mb-2">
+          {t("alarm_notify_retention")}
+        </div>
+        <Radio.Group
+          value={policy.retention_mode}
+          onChange={(e) => {
+            const mode = e.target.value as RetentionMode;
+            if (mode === "before" && !policy.retention_before) {
+              update({
+                retention_mode: mode,
+                retention_before: dayjs().format("YYYY-MM-DD"),
+              });
+            } else {
+              update({ retention_mode: mode });
+            }
+          }}
+        >
+          <Radio value="days">{t("alarm_notify_retention_days")}</Radio>
+          <Radio value="before">{t("alarm_notify_retention_before")}</Radio>
+          <Radio value="off">{t("alarm_notify_retention_off")}</Radio>
+        </Radio.Group>
+        {policy.retention_mode === "days" && (
+          <div className="flex items-center gap-2 mt-2">
+            <Select
+              style={{ width: 140 }}
+              value={customDays ? "custom" : policy.retention_days}
+              options={[
+                ...RETENTION_DAY_PRESETS.map((days) => ({
+                  value: days,
+                  label: t("alarm_notify_retention_days_option", { days }),
+                })),
+                { value: "custom", label: t("alarm_notify_retention_custom") },
+              ]}
+              onChange={(v) => {
+                if (v === "custom") {
+                  setCustomDays(true);
+                } else {
+                  setCustomDays(false);
+                  update({ retention_days: Number(v) });
+                }
+              }}
+            />
+            {customDays && (
+              <InputNumber
+                min={1}
+                max={3650}
+                value={policy.retention_days}
+                onChange={(v) => update({ retention_days: Number(v ?? 1) })}
+                addonAfter={t("alarm_notify_retention_days_unit")}
+              />
+            )}
+          </div>
+        )}
+        {policy.retention_mode === "before" && (
+          <div className="mt-2">
+            <DatePicker
+              value={
+                policy.retention_before ? dayjs(policy.retention_before) : null
+              }
+              format="YYYY-MM-DD"
+              disabledDate={(d) => !!d && d.isAfter(dayjs(), "day")}
+              onChange={(d) =>
+                update({
+                  retention_before: d ? d.format("YYYY-MM-DD") : "",
+                })
+              }
+            />
+          </div>
+        )}
+        <div className="text-xs text-gray-500 mt-2">
+          {t("alarm_notify_retention_hint")}
+        </div>
+      </div>
+
       <div className="pt-1 flex items-center gap-2">
         <Button
           type="primary"
           loading={isPending || isFetching}
-          disabled={!dirty}
+          disabled={
+            !dirty ||
+            (policy.retention_mode === "before" && !policy.retention_before)
+          }
           onClick={() => save(policy)}
         >
           {t("alarm_notify_save")}

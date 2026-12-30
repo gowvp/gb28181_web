@@ -10,6 +10,10 @@ export type AlarmNotifyChannel = {
   priorities: string[];
 };
 
+export type RetentionMode = "off" | "days" | "before";
+
+export const RETENTION_DAY_PRESETS = [7, 30, 90, 100, 180, 365] as const;
+
 export type AlarmNotifyPolicy = {
   enabled: boolean;
   site: AlarmNotifyChannel;
@@ -18,6 +22,11 @@ export type AlarmNotifyPolicy = {
   dedupe_seconds: number;
   quiet_start: string;
   quiet_end: string;
+  /** 历史告警清理：off 关闭 / days 保留最近 N 天 / before 清理指定日期 00:00 之前 */
+  retention_mode: RetentionMode;
+  retention_days: number;
+  /** YYYY-MM-DD（retention_mode=before 生效） */
+  retention_before: string;
 };
 
 /** 报警级别（含未分级）；与后端 gbalarm.AllPriorities() 保持一致 */
@@ -32,6 +41,9 @@ export function defaultAlarmNotifyPolicy(): AlarmNotifyPolicy {
     dedupe_seconds: 10,
     quiet_start: "",
     quiet_end: "",
+    retention_mode: "days",
+    retention_days: 100,
+    retention_before: "",
   };
 }
 
@@ -77,5 +89,27 @@ export function parseAlarmNotifyPolicy(ext?: string): AlarmNotifyPolicy {
   }
   if (typeof raw.quiet_start === "string") out.quiet_start = raw.quiet_start;
   if (typeof raw.quiet_end === "string") out.quiet_end = raw.quiet_end;
+  const mode = raw.retention_mode;
+  if (mode === "off" || mode === "days" || mode === "before") {
+    out.retention_mode = mode;
+  } else if (typeof raw.retention_enabled === "boolean") {
+    // 兼容旧版 retention_enabled/retain_days
+    if (raw.retention_enabled) {
+      out.retention_mode = "days";
+      if (typeof raw.retain_days === "number" && raw.retain_days > 0) {
+        out.retention_days = raw.retain_days;
+      }
+    } else {
+      out.retention_mode = "off";
+    }
+  }
+  if (typeof raw.retention_days === "number" && raw.retention_days > 0) {
+    out.retention_days = Math.min(
+      3650,
+      Math.max(1, Math.floor(raw.retention_days)),
+    );
+  }
+  if (typeof raw.retention_before === "string")
+    out.retention_before = raw.retention_before;
   return out;
 }
