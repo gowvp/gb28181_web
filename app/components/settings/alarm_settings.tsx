@@ -23,6 +23,8 @@ import {
   type AlarmNotifyChannel,
   type AlarmNotifyPolicy,
   defaultAlarmNotifyPolicy,
+  isValidRetentionDays,
+  MAX_RETENTION_DAYS,
   parseAlarmNotifyPolicy,
   RETENTION_DAY_PRESETS,
   type RetentionMode,
@@ -112,10 +114,20 @@ export default function AlarmSettings() {
     update(channel === "site" ? { site: next } : { webhook: next });
   };
 
+  const today = dayjs().startOf("day");
   const beforeDay = policy.retention_before
     ? dayjs(policy.retention_before)
     : null;
-  const retentionBeforeValid = !!beforeDay && beforeDay.isValid();
+  const retentionBeforeValid =
+    !!beforeDay &&
+    beforeDay.isValid() &&
+    !beforeDay.startOf("day").isAfter(today);
+  const retentionDaysValid = isValidRetentionDays(policy.retention_days);
+  const retentionValid =
+    policy.retention_mode === "off" ||
+    (policy.retention_mode === "days"
+      ? retentionDaysValid
+      : retentionBeforeValid);
 
   const channelBlock = (channel: "site" | "webhook") => {
     const selected = policy[channel].priorities;
@@ -300,7 +312,7 @@ export default function AlarmSettings() {
             {customDays && (
               <InputNumber
                 min={1}
-                max={3650}
+                max={MAX_RETENTION_DAYS}
                 value={policy.retention_days}
                 onChange={(v) => update({ retention_days: Number(v ?? 1) })}
                 addonAfter={t("alarm_notify_retention_days_unit")}
@@ -313,7 +325,7 @@ export default function AlarmSettings() {
             <DatePicker
               value={retentionBeforeValid ? beforeDay : null}
               format="YYYY-MM-DD"
-              disabledDate={(d) => !!d && d.isAfter(dayjs(), "day")}
+              disabledDate={(d) => !!d && d.startOf("day").isAfter(today)}
               onChange={(d) =>
                 update({
                   retention_before: d ? d.format("YYYY-MM-DD") : "",
@@ -331,10 +343,7 @@ export default function AlarmSettings() {
         <Button
           type="primary"
           loading={isPending || isFetching}
-          disabled={
-            !dirty ||
-            (policy.retention_mode === "before" && !retentionBeforeValid)
-          }
+          disabled={!dirty || !retentionValid}
           onClick={() => save(policy)}
         >
           {t("alarm_notify_save")}

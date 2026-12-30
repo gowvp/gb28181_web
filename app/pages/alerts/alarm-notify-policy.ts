@@ -14,6 +14,30 @@ export type RetentionMode = "off" | "days" | "before";
 
 export const RETENTION_DAY_PRESETS = [7, 30, 90, 100, 180, 365] as const;
 
+/** 与后端 gbalarm.MaxRetentionDays 一致 */
+export const MAX_RETENTION_DAYS = 3650;
+
+export function isValidRetentionDays(v: unknown): v is number {
+  return (
+    typeof v === "number" &&
+    Number.isInteger(v) &&
+    v >= 1 &&
+    v <= MAX_RETENTION_DAYS
+  );
+}
+
+/** 严格 YYYY-MM-DD 日期字符串（拒绝 2026-13-40 之类的假日期） */
+export function isValidDateString(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [year, month, day] = v.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+}
+
 export type AlarmNotifyPolicy = {
   enabled: boolean;
   site: AlarmNotifyChannel;
@@ -38,7 +62,7 @@ export function defaultAlarmNotifyPolicy(): AlarmNotifyPolicy {
     site: { priorities: [...ALL_ALARM_PRIORITIES] },
     webhook: { priorities: [...ALL_ALARM_PRIORITIES] },
     muted_types: [],
-    dedupe_seconds: 10,
+    dedupe_seconds: 0,
     quiet_start: "",
     quiet_end: "",
     // 默认不自动清理：必须在设置中显式选择清理模式
@@ -85,38 +109,45 @@ export function parseAlarmNotifyPolicy(ext?: string): AlarmNotifyPolicy {
       (x): x is string => typeof x === "string",
     );
   }
-  if (typeof raw.dedupe_seconds === "number") {
-    out.dedupe_seconds = Math.max(0, raw.dedupe_seconds);
-  }
   if (typeof raw.quiet_start === "string") out.quiet_start = raw.quiet_start;
   if (typeof raw.quiet_end === "string") out.quiet_end = raw.quiet_end;
-  const mode = raw.retention_mode;
-  if (mode === "off" || mode === "days" || mode === "before") {
-    out.retention_mode = mode;
-  } else if (typeof raw.retention_enabled === "boolean") {
-    // 兼容旧版 retention_enabled/retain_days
-    if (raw.retention_enabled) {
-      const days =
-        typeof raw.retain_days === "number" && raw.retain_days > 0
-          ? raw.retain_days
-          : out.retention_days;
-      if (days > 0) {
-        out.retention_mode = "days";
-        out.retention_days = days;
-      } else {
-        out.retention_mode = "off";
-      }
+  if (
+    typeof raw.dedupe_seconds === "number" &&
+    Number.isInteger(raw.dedupe_seconds)
+  ) {
+    out.dedupe_seconds = Math.max(0, raw.dedupe_seconds);
+  }
+  // 清理策略严格解析（与后端 gbalarm.ParseNotifyPolicy 一致）：
+  // 只有显式且有效的配置才启用清理；非法/缺失一律按关闭处理，绝不回落 100 天。
+  if (isValidRetentionDays(raw.retention_days)) {
+    out.retention_days = raw.retention_days;
+  }
+  if (typeof raw.retention_before === "string") {
+    out.retention_before = raw.retention_before.trim();
+  }
+  if (raw.retention_mode === "off") {
+    out.retention_mode = "off";
+  } else if (raw.retention_mode === "days") {
+    if (isValidRetentionDays(raw.retention_days)) {
+      out.retention_mode = "days";
+      out.retention_days = raw.retention_days;
+    }
+  } else if (raw.retention_mode === "before") {
+    // 日期必须是合法 YYYY-MM-DD；未来日期由界面与后端执行端校验跳过
+    if (isValidDateString(out.retention_before)) {
+      out.retention_mode = "before";
+    }
+  } else if (
+    raw.retention_mode === undefined &&
+    typeof raw.retention_enabled === "boolean"
+  ) {
+    // 兼容旧版 retention_enabled/retain_days：仅 enabled=true 且天数有效才启用，否则关闭
+    if (raw.retention_enabled && isValidRetentionDays(raw.retain_days)) {
+      out.retention_mode = "days";
+      out.retention_days = raw.retain_days;
     } else {
       out.retention_mode = "off";
     }
   }
-  if (typeof raw.retention_days === "number" && raw.retention_days > 0) {
-    out.retention_days = Math.min(
-      3650,
-      Math.max(1, Math.floor(raw.retention_days)),
-    );
-  }
-  if (typeof raw.retention_before === "string")
-    out.retention_before = raw.retention_before;
   return out;
 }
