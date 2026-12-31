@@ -321,7 +321,6 @@
   "stream_attributes": "Stream",
   "device_recordings": "Device recordings",
   "device_recording_playback": "Device recording playback",
-  "device_recordings_notice": "Device recordings live on the NVR/IPC disk and are queried via GB28181 signaling. Note: record search and playback are optional GB28181 features; some devices support download only.",
   "device_recordings_need_gb": "Device recordings require GB28181 devices. ONVIF/RTSP devices do not support device-side record retrieval yet.",
   "no_gb28181_device": "No GB28181 device",
   "channel_offline_hint": "Channel offline, cannot query",

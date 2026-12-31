@@ -320,7 +320,6 @@
   "stream_attributes": "流属性",
   "device_recordings": "设备录像",
   "device_recording_playback": "设备录像回放",
-  "device_recordings_notice": "设备录像来自 NVR/IPC 自身硬盘，通过 GB28181 信令查询。注意：录像目录查询与回放属于 GB28181 选配功能，部分设备仅支持下载、不支持查询。",
   "device_recordings_need_gb": "设备录像功能需要 GB28181 设备。ONVIF/RTSP 设备暂不支持设备侧录像检索。",
   "no_gb28181_device": "暂无 GB28181 设备",
   "channel_offline_hint": "通道离线，无法查询",
