@@ -525,5 +525,6 @@
   "alarm_notify_retention_custom": "Custom",
   "alarm_notify_retention_days_unit": "days",
   "alarm_notify_retention_hint": "Runs hourly; deleted alarms cannot be recovered.",
-  "load_more_channels": "Load more channels ({{shown}}/{{total}})"
+  "load_more_channels": "Load more channels ({{shown}}/{{total}})",
+  "device_offline_hint": "Device offline, cannot query"
 }

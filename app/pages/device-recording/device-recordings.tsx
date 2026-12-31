@@ -277,8 +277,9 @@ function ChannelRow({
   onQuery: () => void;
 }) {
   const { t } = useTranslation("common");
-  // 通道与设备均在线才可查询
-  const usable = channel.is_online && deviceOnline;
+  // 设备侧历史录像保存在 NVR/IPC 设备硬盘，只看所属设备是否在线；
+  // 子通道离线不阻止查询（NVR 硬盘仍可能有该通道的历史录像）
+  const usable = deviceOnline;
 
   return (
     <div className="flex items-center justify-between gap-3 py-2.5">
@@ -292,6 +293,11 @@ function ChannelRow({
         <div className="min-w-0">
           <div className="truncate text-[14px] font-medium text-gray-900">
             {channel.name || channel.channel_id || channel.id}
+            {!channel.is_online && (
+              <span className="ml-1.5 text-[11px] font-normal text-gray-400">
+                {t("offline")}
+              </span>
+            )}
           </div>
           <div className="truncate text-[11px] text-gray-400">
             {channel.channel_id}
@@ -303,7 +309,7 @@ function ChannelRow({
         size="sm"
         variant={usable ? "default" : "ghost"}
         disabled={!usable}
-        title={usable ? undefined : t("channel_offline_hint")}
+        title={usable ? undefined : t("device_offline_hint")}
         onClick={usable ? onQuery : undefined}
       >
         <Download className="mr-1 h-3.5 w-3.5" />
