@@ -17,13 +17,11 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ChannelPaginatedSelect from "~/components/channel-paginated-select";
 import Mp4Player, { type Mp4PlayerRef } from "~/components/mp4-player";
 import DayPlaybackTimeline, { type TimelineEventMarker } from "~/components/timeline/day-playback-timeline";
 import { cn } from "~/lib/utils";
-import {
-  FindDevicesChannels,
-  findDevicesChannelsKey,
-} from "~/service/api/device/device";
+import { FindChannels } from "~/service/api/channel/channel";
 import { FindEvents, findEventsKey, GetEventImageUrl } from "~/service/api/event/event";
 import {
   FindRecordings,
@@ -111,32 +109,19 @@ export default function RecordingDetailView() {
     window.history.replaceState(null, "", `?${params.toString()}`);
   }, []);
 
-  const { data: channelsData } = useQuery({
-    queryKey: [findDevicesChannelsKey],
-    queryFn: () => FindDevicesChannels({ page: 1, size: 100 }),
+  // 未指定通道时默认选中第一个通道（只取 1 条，完整通道列表由分页下拉组件按需加载）
+  const { data: firstChannel } = useQuery({
+    queryKey: ["firstChannelOption"],
+    queryFn: async () =>
+      (await FindChannels({ page: 1, size: 1 })).data?.items?.[0] || null,
+    enabled: !channelId,
   });
-
-  const allChannels = useMemo(() => {
-    if (!channelsData?.data?.items) return [];
-    const channels: Array<{ id: string; name: string; deviceName: string }> = [];
-    for (const device of channelsData.data.items) {
-      for (const channel of device.children || []) {
-        channels.push({
-          id: channel.id,
-          name: channel.name || channel.channel_id || channel.id,
-          deviceName: device.name || device.device_id,
-        });
-      }
-    }
-    return channels;
-  }, [channelsData]);
-
   useEffect(() => {
-    if (!channelId && allChannels.length > 0) {
-      setChannelId(allChannels[0].id);
-      updateUrl(allChannels[0].id, selectedDate);
+    if (!channelId && firstChannel) {
+      setChannelId(firstChannel.id);
+      updateUrl(firstChannel.id, selectedDate);
     }
-  }, [allChannels, channelId, selectedDate, updateUrl]);
+  }, [firstChannel, channelId, selectedDate, updateUrl]);
 
   useEffect(() => {
     setCalendarPanelDate(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
@@ -413,23 +398,10 @@ export default function RecordingDetailView() {
             </div>
 
             <div className="grid flex-1 gap-3 lg:grid-cols-[minmax(220px,320px)_auto_1fr]">
-              <Select
+              <ChannelPaginatedSelect
                 value={channelId || undefined}
                 onChange={handleChannelChange}
                 placeholder="选择通道"
-                showSearch
-                optionFilterProp="label"
-                options={allChannels.map((channel) => ({
-                  value: channel.id,
-                  label: channel.name,
-                  deviceName: channel.deviceName,
-                }))}
-                optionRender={(option) => (
-                  <div className="flex flex-col py-1">
-                    <span className="font-medium text-gray-900">{option.label}</span>
-                    <span className="text-xs text-gray-400">{String(option.data.deviceName || "")}</span>
-                  </div>
-                )}
               />
 
               <div className="flex items-center gap-1">

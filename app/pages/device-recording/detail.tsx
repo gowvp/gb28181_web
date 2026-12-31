@@ -17,14 +17,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { Button, DatePicker, Select, Slider, Tag, message } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
+import ChannelPaginatedSelect from "~/components/channel-paginated-select";
 import { GlassButton } from "~/components/ui/glass-button";
 import Player, { type PlayerRef } from "~/components/player/player";
 import { devicePlaybackLink } from "./playback-link";
 import { cn } from "~/lib/utils";
-import {
-  FindDevicesChannels,
-  findDevicesChannelsKey,
-} from "~/service/api/device/device";
+import { FindChannels } from "~/service/api/channel/channel";
 import { GetToken } from "~/service/config/http";
 import {
   BuildDownloadFileUrl,
@@ -214,35 +212,18 @@ export default function DeviceRecordingDetailView() {
 
   const [downloadTask, setDownloadTask] = useState<DeviceDownloadTask | null>(null);
 
-  // 通道列表
-  const { data: channelsData } = useQuery({
-    queryKey: [findDevicesChannelsKey],
-    queryFn: () => FindDevicesChannels({ page: 1, size: 100 }),
+  // 未指定通道时默认选中第一个通道（只取 1 条，完整通道列表由分页下拉组件按需加载）
+  const { data: firstChannel } = useQuery({
+    queryKey: ["firstChannelOption"],
+    queryFn: async () =>
+      (await FindChannels({ page: 1, size: 1 })).data?.items?.[0] || null,
+    enabled: !channelId,
   });
-
-  const allChannels = useMemo(() => {
-    const out: Array<{ id: string; name: string; deviceName: string; online: boolean }> = [];
-    for (const dev of channelsData?.data?.items || []) {
-      for (const ch of dev.children || []) {
-        out.push({
-          id: ch.id,
-          name: ch.name || ch.channel_id || ch.id,
-          deviceName: dev.ext?.name || dev.name || dev.device_id,
-          online: ch.is_online && dev.is_online,
-        });
-      }
-    }
-    return out;
-  }, [channelsData]);
-
-  const currentChannel = allChannels.find((c) => c.id === channelId);
-
-  // 默认选中第一个通道
   useEffect(() => {
-    if (!channelId && allChannels.length) {
-      setChannelId(allChannels[0].id);
+    if (!channelId && firstChannel) {
+      setChannelId(firstChannel.id);
     }
-  }, [allChannels, channelId]);
+  }, [channelId, firstChannel]);
 
   // 切换通道/日期/检索类型时让上一次检索失效：旧请求的响应不得写进当前页面（评审 #12-2）
   // biome-ignore lint/correctness/useExhaustiveDependencies: 依赖变化即触发的重置副作用，effect 内不读取它们本身
@@ -536,35 +517,19 @@ export default function DeviceRecordingDetailView() {
             </div>
 
             <div className="grid flex-1 gap-3 lg:grid-cols-[minmax(220px,320px)_auto_auto_auto]">
-              <Select
+              <ChannelPaginatedSelect
                 disabled={controlBusy || playState === "connecting"}
                 value={channelId || undefined}
                 onChange={(v) => {
                   void releaseSession();
                   setChannelId(v);
-                  updateUrl(v,dateRange[0],dateRange[1]);
+                  updateUrl(v, dateRange[0], dateRange[1]);
                   setQueryState("idle");
                   setRecordDays([]);
                   setDownloadTask(null);
                 }}
                 placeholder={t("select_channel")}
-                showSearch
-                optionFilterProp="label"
-                options={allChannels.map((c) => ({
-                  value: c.id,
-                  label: c.name,
-                  deviceName: c.deviceName,
-                  disabled: !c.online,
-                }))}
-                optionRender={(o) => (
-                  <div className="flex flex-col py-1">
-                    <span className="font-medium text-gray-900">{o.label}</span>
-                    <span className="text-xs text-gray-400">
-                      {String(o.data.deviceName || "")}
-                      {o.data.disabled ? ` · ${t("offline")}` : ""}
-                    </span>
-                  </div>
-                )}
+                requireOnlineDevice
               />
 
               <div className="flex items-center gap-1">
