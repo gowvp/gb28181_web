@@ -524,5 +524,6 @@
   "alarm_notify_retention_days_option": "{{days}} days",
   "alarm_notify_retention_custom": "Custom",
   "alarm_notify_retention_days_unit": "days",
-  "alarm_notify_retention_hint": "Runs hourly; deleted alarms cannot be recovered."
+  "alarm_notify_retention_hint": "Runs hourly; deleted alarms cannot be recovered.",
+  "load_more_channels": "Load more channels ({{shown}}/{{total}})"
 }

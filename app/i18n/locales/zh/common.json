@@ -523,5 +523,6 @@
   "alarm_notify_retention_days_option": "{{days}} 天",
   "alarm_notify_retention_custom": "自定义",
   "alarm_notify_retention_days_unit": "天",
-  "alarm_notify_retention_hint": "每小时执行一次；清理后不可恢复。"
+  "alarm_notify_retention_hint": "每小时执行一次；清理后不可恢复。",
+  "load_more_channels": "加载更多通道（{{shown}}/{{total}}）"
 }
