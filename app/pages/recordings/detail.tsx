@@ -419,6 +419,9 @@ export default function RecordingDetailView() {
                 placeholder="选择通道"
                 showSearch
                 optionFilterProp="label"
+                // 自定义两行选项(optionRender)需关闭虚拟列表并给足高度，否则只显示约 5 项且无法滚动
+                virtual={false}
+                listHeight={360}
                 options={allChannels.map((channel) => ({
                   value: channel.id,
                   label: channel.name,

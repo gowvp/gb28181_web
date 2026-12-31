@@ -550,6 +550,11 @@ export default function DeviceRecordingDetailView() {
                 placeholder={t("select_channel")}
                 showSearch
                 optionFilterProp="label"
+                // 自定义两行选项(optionRender)实际高度远大于虚拟列表默认行高，
+                // 默认虚拟列表会按 20px 估算总高度导致下拉只显示约 5 项且无法滚动；
+                // 关闭虚拟滚动并给足列表高度，由浏览器自然滚动。
+                virtual={false}
+                listHeight={360}
                 options={allChannels.map((c) => ({
                   value: c.id,
                   label: c.name,
