@@ -159,7 +159,7 @@ function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
             {t("no_channels")}
           </div>
         ) : (
-          <div className="divide-y divide-gray-200/60">
+          <div className="max-h-[320px] overflow-y-auto divide-y divide-gray-200/60 pr-1">
             {channels.map((ch) => (
               <ChannelRow
                 key={ch.id}
