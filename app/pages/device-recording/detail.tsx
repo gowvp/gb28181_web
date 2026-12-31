@@ -529,7 +529,7 @@ export default function DeviceRecordingDetailView() {
                   setDownloadTask(null);
                 }}
                 placeholder={t("select_channel")}
-                disableOffline
+                requireOnlineDevice
               />
 
               <div className="flex items-center gap-1">

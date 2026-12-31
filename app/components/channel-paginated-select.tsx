@@ -13,6 +13,7 @@ type ChannelOption = {
   label: string;
   deviceName: string;
   online: boolean;
+  deviceOnline: boolean;
 };
 
 export type ChannelPaginatedSelectProps = {
@@ -20,19 +21,21 @@ export type ChannelPaginatedSelectProps = {
   onChange?: (value: string) => void;
   disabled?: boolean;
   placeholder?: string;
-  /** 离线通道是否禁用选择（设备录像页只允许选在线通道） */
-  disableOffline?: boolean;
+  /** 是否要求所属设备在线（设备侧历史录像来自 NVR/IPC 设备硬盘，只看设备本身是否在线） */
+  requireOnlineDevice?: boolean;
 };
 
 function toOption(
   ch: ChannelItem,
-  deviceNames: Map<string, string>,
+  devices: Map<string, { name: string; online: boolean }>,
 ): ChannelOption {
+  const dev = devices.get(ch.did);
   return {
     value: ch.id,
     label: ch.name || ch.channel_id || ch.id,
-    deviceName: deviceNames.get(ch.did) || "",
+    deviceName: dev?.name || "",
     online: ch.is_online,
+    deviceOnline: dev?.online ?? false,
   };
 }
 
@@ -47,7 +50,7 @@ export default function ChannelPaginatedSelect({
   onChange,
   disabled,
   placeholder,
-  disableOffline,
+  requireOnlineDevice,
 }: ChannelPaginatedSelectProps) {
   const { t } = useTranslation("common");
   const [search, setSearch] = useState("");
@@ -61,16 +64,21 @@ export default function ChannelPaginatedSelect({
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  // 通道接口不带设备名称，按设备 ID 映射名称；只取设备基础信息（不含通道列表）
+  // 通道接口不带设备名称/在线状态，按设备 ID 映射；每 10 秒刷新设备在线状态，
+  // 设备侧历史录像只能按所属 NVR/IPC 设备本身是否在线判断（子通道离线不阻止查询）
   const { data: devicesData } = useQuery({
     queryKey: [findDevicesKey, { page: 1, size: 500 }],
     queryFn: () => FindDevices({ page: 1, size: 500 }),
-    staleTime: 30_000,
+    staleTime: 5_000,
+    refetchInterval: 10_000,
   });
-  const deviceNames = useMemo(() => {
-    const map = new Map<string, string>();
+  const devices = useMemo(() => {
+    const map = new Map<string, { name: string; online: boolean }>();
     for (const dev of devicesData?.data?.items || []) {
-      map.set(dev.id, dev.ext?.name || dev.name || dev.device_id);
+      map.set(dev.id, {
+        name: dev.ext?.name || dev.name || dev.device_id,
+        online: dev.is_online,
+      });
     }
     return map;
   }, [devicesData]);
@@ -103,11 +111,11 @@ export default function ChannelPaginatedSelect({
       for (const ch of page.items || []) {
         if (seen.has(ch.id)) continue;
         seen.add(ch.id);
-        out.push(toOption(ch, deviceNames));
+        out.push(toOption(ch, devices));
       }
     }
     return out;
-  }, [channelsQuery.data, deviceNames]);
+  }, [channelsQuery.data, devices]);
 
   // 已选通道可能不在当前分页结果中（例如直接打开带 cid 的链接）；按 id 精确查询一次用于显示名称
   const selectedInOptions = useMemo(
@@ -118,7 +126,7 @@ export default function ChannelPaginatedSelect({
     queryKey: ["channelPaginatedSelectSelected", value],
     queryFn: async () => {
       if (!value) return null;
-      const res = await FindChannels({ page: 1, size: PAGE_SIZE, key: value });
+      const res = await FindChannels({ page: 1, size: PAGE_SIZE, id: value });
       return res.data?.items?.find((ch) => ch.id === value) || null;
     },
     enabled: !!value && !selectedInOptions,
@@ -128,8 +136,8 @@ export default function ChannelPaginatedSelect({
   const selectedOption = useMemo(() => {
     const fromList = options.find((o) => o.value === value);
     if (fromList) return fromList;
-    return selectedChannel ? toOption(selectedChannel, deviceNames) : null;
-  }, [options, selectedChannel, deviceNames, value]);
+    return selectedChannel ? toOption(selectedChannel, devices) : null;
+  }, [options, selectedChannel, devices, value]);
 
   const handlePopupScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
@@ -164,7 +172,8 @@ export default function ChannelPaginatedSelect({
         label: o.label,
         deviceName: o.deviceName,
         online: o.online,
-        disabled: disableOffline ? !o.online : false,
+        deviceOnline: o.deviceOnline,
+        disabled: requireOnlineDevice ? !o.deviceOnline : false,
       }))}
       labelRender={({ value: v }) =>
         selectedOption && selectedOption.value === v
@@ -176,7 +185,7 @@ export default function ChannelPaginatedSelect({
           <span className="font-medium text-gray-900">{o.label}</span>
           <span className="text-xs text-gray-400">
             {String(o.data.deviceName || "")}
-            {!o.data.online ? ` · ${t("offline")}` : ""}
+            {!o.data.deviceOnline || !o.data.online ? ` · ${t("offline")}` : ""}
           </span>
         </div>
       )}
