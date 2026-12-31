@@ -1,20 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
 import { Cctv, Download, Film, Monitor } from "lucide-react";
-import React from "react";
+import type React from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link, useNavigate } from "react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { GlassButton } from "~/components/ui/glass-button";
 import { GlassSegment } from "~/components/ui/glass-segment";
 import { cn } from "~/lib/utils";
+import { FindChannels } from "~/service/api/channel/channel";
 import {
   FindDevicesChannels,
   findDevicesChannelsKey,
 } from "~/service/api/device/device";
-import type {
-  ChannelItem,
-  DeviceWithChannelsItem,
-} from "~/service/api/device/state";
+import type { DeviceWithChannelsItem } from "~/service/api/device/state";
+
+const CHANNEL_PAGE_SIZE = 20;
+
+/** 设备录像卡片通道行所需的最小字段（/devices/channels 预览与 /channels 分页返回均满足） */
+type ChannelRowData = {
+  id: string;
+  channel_id: string;
+  name: string;
+  is_online: boolean;
+};
 
 /**
  * 设备录像页 —— 通道列表
@@ -72,7 +81,11 @@ export default function DeviceRecordingsView() {
         ) : devices.length === 0 ? (
           <EmptyState
             icon={<Film className="h-10 w-10 text-gray-300" />}
-            title={t(data?.data?.items?.length ? "no_gb28181_device" : "no_devices_found")}
+            title={t(
+              data?.data?.items?.length
+                ? "no_gb28181_device"
+                : "no_devices_found",
+            )}
             desc={t("device_recordings_need_gb")}
           />
         ) : (
@@ -91,7 +104,61 @@ export default function DeviceRecordingsView() {
 function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
-  const channels = device.children || [];
+  const previewChannels: ChannelRowData[] = device.children || [];
+  const previewTotal = Math.max(device.channels || 0, previewChannels.length);
+  // loaded 为空时展示 /devices/channels 的 5 条首页预览；加载后续页后使用 /channels 分页结果
+  const [loaded, setLoaded] = useState<{
+    items: ChannelRowData[];
+    total: number;
+    nextPage: number;
+  } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingRef = useRef(false);
+
+  const channels = loaded ? loaded.items : previewChannels;
+  const totalChannels = loaded ? loaded.total : previewTotal;
+  const hasMore = channels.length < totalChannels;
+
+  const loadMore = async () => {
+    if (loadingRef.current || !hasMore) return;
+    loadingRef.current = true;
+    setLoadingMore(true);
+    try {
+      const page = loaded?.nextPage ?? 1;
+      const res = await FindChannels({
+        did: device.id,
+        page,
+        size: CHANNEL_PAGE_SIZE,
+      });
+      const pageItems: ChannelRowData[] = res.data?.items || [];
+      const items = loaded
+        ? (() => {
+            const seen = new Set(loaded.items.map((c) => c.id));
+            return [
+              ...loaded.items,
+              ...pageItems.filter((c) => !seen.has(c.id)),
+            ];
+          })()
+        : pageItems;
+      setLoaded({
+        items,
+        total: res.data?.total ?? items.length,
+        nextPage: page + 1,
+      });
+    } catch {
+      // 加载失败保留现有列表，用户再次点击或滚动可重试
+    } finally {
+      loadingRef.current = false;
+      setLoadingMore(false);
+    }
+  };
+
+  const handleChannelScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) {
+      void loadMore();
+    }
+  };
 
   return (
     <Card
@@ -154,20 +221,40 @@ function DeviceRecordCard({ device }: { device: DeviceWithChannelsItem }) {
             {t("no_channels")}
           </div>
         ) : (
-          <div className="divide-y divide-gray-200/60">
-            {channels.map((ch) => (
-              <ChannelRow
-                key={ch.id}
-                channel={ch}
-                deviceOnline={device.is_online}
-                onQuery={() =>
-                  navigate(
-                    `/device-recording/detail?cid=${encodeURIComponent(ch.id)}`,
-                  )
-                }
-              />
-            ))}
-          </div>
+          <>
+            <div
+              className="max-h-[320px] overflow-y-auto divide-y divide-gray-200/60 pr-1"
+              onScroll={handleChannelScroll}
+            >
+              {channels.map((ch) => (
+                <ChannelRow
+                  key={ch.id}
+                  channel={ch}
+                  deviceOnline={device.is_online}
+                  onQuery={() =>
+                    navigate(
+                      `/device-recording/detail?cid=${encodeURIComponent(ch.id)}`,
+                    )
+                  }
+                />
+              ))}
+            </div>
+            {hasMore && (
+              <div className="pt-2 flex justify-center">
+                <GlassButton
+                  size="sm"
+                  variant="ghost"
+                  disabled={loadingMore}
+                  onClick={() => void loadMore()}
+                >
+                  {t("load_more_channels", {
+                    shown: channels.length,
+                    total: totalChannels,
+                  })}
+                </GlassButton>
+              </div>
+            )}
+          </>
         )}
       </CardContent>
     </Card>
@@ -180,13 +267,14 @@ function ChannelRow({
   deviceOnline,
   onQuery,
 }: {
-  channel: ChannelItem;
+  channel: ChannelRowData;
   deviceOnline: boolean;
   onQuery: () => void;
 }) {
   const { t } = useTranslation("common");
-  // 通道与设备均在线才可查询
-  const usable = channel.is_online && deviceOnline;
+  // 设备侧历史录像保存在 NVR/IPC 设备硬盘，只看所属设备是否在线；
+  // 子通道离线不阻止查询（NVR 硬盘仍可能有该通道的历史录像）
+  const usable = deviceOnline;
 
   return (
     <div className="flex items-center justify-between gap-3 py-2.5">
@@ -200,6 +288,11 @@ function ChannelRow({
         <div className="min-w-0">
           <div className="truncate text-[14px] font-medium text-gray-900">
             {channel.name || channel.channel_id || channel.id}
+            {!channel.is_online && (
+              <span className="ml-1.5 text-[11px] font-normal text-gray-400">
+                {t("offline")}
+              </span>
+            )}
           </div>
           <div className="truncate text-[11px] text-gray-400">
             {channel.channel_id}
@@ -211,7 +304,7 @@ function ChannelRow({
         size="sm"
         variant={usable ? "default" : "ghost"}
         disabled={!usable}
-        title={usable ? undefined : t("channel_offline_hint")}
+        title={usable ? undefined : t("device_offline_hint")}
         onClick={usable ? onQuery : undefined}
       >
         <Download className="mr-1 h-3.5 w-3.5" />
